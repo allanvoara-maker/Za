@@ -73,17 +73,118 @@ const activeTab = ref(subNavItems[0])
       </div>
 
       <!-- Taxes de dépôt N.C Tab -->
-      <div v-else-if="activeTab === 'Taxes de dépôt N.C'" class="fade-in">
-        <h2 class="text-center mb-40 text-blue">TAXES EN MATIÈRE DE NOMS COMMERCIAUX</h2>
-        <div class="tax-info-card glass text-center" style="max-width: 800px; margin: 0 auto 50px auto; padding: 40px; border-top: 4px solid var(--accent-orange);">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 3rem; height: 3rem; margin: 0 auto 20px auto; color: var(--accent-orange);"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
-          <h3 style="color: var(--primary-blue); font-size: 1.5rem; margin-bottom: 20px;">BARÈME DES TAXES DE PROPRIÉTÉ INDUSTRIELLE</h3>
-          <p style="font-size: 1.1rem; color: var(--text-dark); background: #f8fafc; padding: 15px; border-radius: 8px; display: inline-block;">
-            <strong>Arrêté n° 12285/2013</strong>
-          </p>
-          <p class="mt-20 text-light-grey" style="margin-top: 20px; color: #64748b;">
-            Veuillez vous référer au barème officiel de l'OMAPI pour consulter le détail complet des taxes de dépôt pour les noms commerciaux.
-          </p>
+      <div v-else-if="activeTab === 'Taxes de dépôt N.C'" class="fade-in taxes-tab-container">
+        <div class="tax-full-page-card">
+          <!-- Top brand accent line -->
+          <div class="tax-card-accent"></div>
+
+          <div class="tax-card-content">
+            <!-- Header Section with Title & Badge together inside the card -->
+            <div class="tax-card-header">
+              <div class="tax-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="badge-icon">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Arrêté n° 12285/2013 — Barème Officiel OMAPI</span>
+              </div>
+
+              <h2 class="tax-main-title">TAXES EN MATIÈRE DE NOMS COMMERCIAUX</h2>
+              <h3 class="tax-sub-title">Barème des Taxes de Propriété Industrielle</h3>
+
+              <p class="tax-main-desc">
+                Les taxes prescrites pour le dépôt, l'enregistrement et la conservation des <strong>noms commerciaux</strong> sont établies conformément aux textes législatifs nationaux en vigueur à Madagascar.
+              </p>
+            </div>
+
+            <!-- Structured Key Highlights Grid (Full Width Grid) -->
+            <div class="tax-highlights-grid">
+              <div class="tax-highlight-card">
+                <div class="highlight-icon-box blue">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                </div>
+                <div class="highlight-info">
+                  <strong>Dépôt & Enregistrement</strong>
+                  <span>Protection territoriale exclusive de la dénomination pour une période de 10 ans</span>
+                </div>
+              </div>
+
+              <div class="tax-highlight-card">
+                <div class="highlight-icon-box orange">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                </div>
+                <div class="highlight-info">
+                  <strong>Renouvellement décennal</strong>
+                  <span>Prolongation de vos droits de propriété commerciale pour des périodes successives de 10 ans</span>
+                </div>
+              </div>
+
+              <div class="tax-highlight-card">
+                <div class="highlight-icon-box blue">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </div>
+                <div class="highlight-info">
+                  <strong>Recherche d'antériorité</strong>
+                  <span>Vérification d'antériorité préalable recommandée pour prévenir tout conflit juridique</span>
+                </div>
+              </div>
+
+              <div class="tax-highlight-card">
+                <div class="highlight-icon-box orange">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                    <line x1="9" y1="15" x2="15" y2="15"></line>
+                  </svg>
+                </div>
+                <div class="highlight-info">
+                  <strong>Inscriptions au Registre Spécial</strong>
+                  <span>Formalisation des cessions, transmissions ou licences pour opposabilité légale aux tiers</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Summary Meta Row -->
+            <div class="tax-summary-row">
+              <div class="summary-chip">
+                <span class="chip-label">Validité initiale :</span>
+                <span class="chip-value">10 ans</span>
+              </div>
+              <div class="summary-chip">
+                <span class="chip-label">Territoire protégé :</span>
+                <span class="chip-value">République de Madagascar</span>
+              </div>
+              <div class="summary-chip">
+                <span class="chip-label">Publication officielle :</span>
+                <span class="chip-value">Gazette Officielle (GOPI)</span>
+              </div>
+            </div>
+
+            <!-- Action button area -->
+            <div class="tax-action-section">
+              <button type="button" class="btn-tax-primary" @click="activeTab = 'Formulaire N.C'">
+                <span>Télécharger les formulaires de dépôt N.C</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;">
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                  <polyline points="12 5 19 12 12 19"></polyline>
+                </svg>
+              </button>
+              <p class="tax-help-text">
+                Le règlement des taxes s'effectue directement auprès de l'OMAPI ou via nos canaux de paiement en ligne
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -416,6 +517,223 @@ const activeTab = ref(subNavItems[0])
   opacity: 0.95;
 }
 
+/* ── Taxes N.C Full-Page Card ── */
+.taxes-tab-container {
+  width: 100%;
+  padding-bottom: 30px;
+}
+
+.tax-full-page-card {
+  background: var(--white);
+  width: 100%;
+  border-radius: 20px;
+  box-shadow: 0 16px 45px rgba(10, 58, 106, 0.08), 0 1px 3px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e8edf4;
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.tax-full-page-card:hover {
+  box-shadow: 0 22px 55px rgba(10, 58, 106, 0.12);
+}
+
+.tax-card-accent {
+  height: 5px;
+  background: linear-gradient(90deg, var(--primary-blue) 0%, var(--secondary-blue) 60%, var(--accent-orange) 100%);
+}
+
+.tax-card-content {
+  padding: 52px 56px;
+  text-align: center;
+}
+
+.tax-card-header {
+  margin-bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tax-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 58, 106, 0.06);
+  color: var(--primary-blue);
+  padding: 7px 20px;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.3px;
+  border: 1px solid rgba(10, 58, 106, 0.12);
+  margin-bottom: 20px;
+}
+
+.tax-badge .badge-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--secondary-blue);
+}
+
+.tax-main-title {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--primary-blue);
+  margin-bottom: 6px;
+  letter-spacing: -0.4px;
+  line-height: 1.25;
+}
+
+.tax-sub-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--secondary-blue);
+  margin-bottom: 16px;
+  letter-spacing: -0.2px;
+}
+
+.tax-main-desc {
+  max-width: 780px;
+  margin: 0 auto;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #475569;
+}
+
+.tax-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  width: 100%;
+  margin: 0 0 32px 0;
+  text-align: left;
+}
+
+.tax-highlight-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #f8fafc;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.tax-highlight-card:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 18px rgba(10, 58, 106, 0.07);
+  transform: translateY(-2px);
+}
+
+.highlight-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.highlight-icon-box.blue {
+  background: rgba(10, 58, 106, 0.08);
+  color: var(--primary-blue);
+}
+
+.highlight-icon-box.orange {
+  background: rgba(242, 97, 34, 0.1);
+  color: var(--accent-orange);
+}
+
+.highlight-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.highlight-info strong {
+  color: var(--primary-blue);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.highlight-info span {
+  color: #64748b;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.tax-summary-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 0 0 34px 0;
+  padding: 16px 24px;
+  background: #f8fafc;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+}
+
+.summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.chip-label {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.chip-value {
+  color: var(--primary-blue);
+  font-weight: 700;
+}
+
+.tax-action-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-tax-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 30px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  background: var(--primary-blue);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(10, 58, 106, 0.28);
+  transition: all 0.2s ease;
+  font-family: inherit;
+  letter-spacing: 0.1px;
+}
+
+.btn-tax-primary:hover {
+  background: var(--secondary-blue);
+  box-shadow: 0 6px 20px rgba(0, 136, 204, 0.35);
+  transform: translateY(-1px);
+}
+
+.tax-help-text {
+  font-size: 0.84rem;
+  color: #94a3b8;
+  font-style: italic;
+  max-width: 620px;
+  line-height: 1.5;
+}
+
 /* Responsiveness */
 @media (max-width: 992px) {
   .row-section {
@@ -424,6 +742,14 @@ const activeTab = ref(subNavItems[0])
   }
   .visual-block {
     flex: 0 0 auto;
+  }
+  .tax-card-content {
+    padding: 36px 24px;
+  }
+  .tax-summary-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
 }
 </style>

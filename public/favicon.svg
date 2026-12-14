@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="omapiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A3A6A"/>
+      <stop offset="100%" stop-color="#041d38"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0088CC"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <!-- Background squircle -->
+  <rect width="64" height="64" rx="16" fill="url(#omapiGrad)"/>
+  <!-- Subtle border -->
+  <rect width="62" height="62" x="1" y="1" rx="15" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+  <!-- Shield -->
+  <path d="M32 11 L47 17 V28 C47 39 40.5 47 32 52 C23.5 47 17 39 17 28 V17 Z" 
+        fill="rgba(0, 136, 204, 0.15)" stroke="url(#accentGrad)" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Orange crest dot -->
+  <circle cx="32" cy="18" r="2.8" fill="#F26122"/>
+  <!-- Monogram text -->
+  <text x="32" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="17" fill="#ffffff" text-anchor="middle">O</text>
+  <path d="M26 43 Q32 46.5 38 43" stroke="#F26122" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+</svg>

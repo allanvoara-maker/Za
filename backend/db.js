@@ -90,7 +90,8 @@ async function initDb() {
         lat REAL,
         lng REAL,
         logo_embedding DOUBLE PRECISION[],
-        batch_id TEXT
+        batch_id TEXT,
+        admin_seen INTEGER DEFAULT 0
       );
     `)
 
@@ -146,7 +147,10 @@ async function initDb() {
         sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
         sender_name TEXT NOT NULL,
         content TEXT NOT NULL,
+        attachment_url TEXT,
+        attachment_name TEXT,
         is_read INTEGER DEFAULT 0,
+        edited_at TIMESTAMP,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `)

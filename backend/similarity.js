@@ -8,7 +8,7 @@ function levenshtein(s1, s2) {
   const len2 = s2.length;
   const matrix = Array.from({ length: len1 + 1 }, () => Array(len2 + 1).fill(0));
 
-  for (let i = 0; i <= len1; i++) matrix[i][0] = i;
+  for (let i = 0; i <= len1; i++) matrix[i][0] = i; 
   for (let j = 0; j <= len2; j++) matrix[0][j] = j;
 
   for (let i = 1; i <= len1; i++) {
@@ -24,10 +24,15 @@ function levenshtein(s1, s2) {
   return matrix[len1][len2];
 }
 
+// Helper to strip diacritics so "Brésil" and "Bresil" match cleanly
+function stripAccents(str) {
+  return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 // 2. Soundex Phonetic Algorithm (Standard English version)
 function soundex(str) {
   if (!str) return '';
-  const cleanStr = str.toUpperCase().replace(/[^A-Z]/g, '');
+  const cleanStr = stripAccents(str).toUpperCase().replace(/[^A-Z]/g, '');
   if (cleanStr.length === 0) return '0000';
 
   const firstLetter = cleanStr[0];
@@ -62,7 +67,7 @@ function soundex(str) {
 // 3. Bigram Dice Coefficient (N-gram similarity)
 function bigramSimilarity(s1, s2) {
   const getBigrams = (str) => {
-    const s = str.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const s = stripAccents(str).toLowerCase().replace(/[^a-z0-9]/g, '');
     const bigrams = new Set();
     for (let i = 0; i < s.length - 1; i++) {
       bigrams.add(s.substring(i, i + 2));
@@ -86,8 +91,8 @@ function bigramSimilarity(s1, s2) {
 
 // Compute composite similarity score (0 to 1) between target and comparison
 function getSimilarityStats(target, candidate) {
-  const t = target.trim().toLowerCase();
-  const c = candidate.trim().toLowerCase();
+  const t = stripAccents(target).trim().toLowerCase();
+  const c = stripAccents(candidate).trim().toLowerCase();
 
   if (t === c) return { similarity: 1.0, details: { exact: true, levenshtein: 0, phonetic: true, bigram: 1.0 } };
 

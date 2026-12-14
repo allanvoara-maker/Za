@@ -2,9 +2,11 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApplicationStore } from '../stores/applicationStore'
+import { usePortalI18n } from '../composables/usePortalI18n'
 
 const store  = useApplicationStore()
 const router = useRouter()
+const { t, translateStatus, translateType } = usePortalI18n()
 
 onMounted(() => {
   store.fetchDossiers()
@@ -49,20 +51,20 @@ const getStatusClass = (status: string) => {
 <template>
   <div class="dossiers-view">
     <div class="header-section mb-30">
-      <h1 class="page-title text-blue">Mes Dossiers</h1>
-      <p class="text-light-grey">Consultez l'historique et l'état d'avancement de toutes vos demandes de propriété industrielle.</p>
+      <h1 class="page-title text-blue">{{ t('dossiers.title') }}</h1>
+      <p class="text-light-grey">{{ t('dossiers.subtitle') }}</p>
     </div>
 
     <!-- Filters and Actions -->
     <div class="actions-bar glass mb-30">
       <div class="filters">
-        <button :class="['filter-btn', { active: filter === 'Tous' }]" @click="filter = 'Tous'">Tous</button>
-        <button :class="['filter-btn', { active: filter === 'Marque' }]" @click="filter = 'Marque'">Marques</button>
-        <button :class="['filter-btn', { active: filter === 'Brevet' }]" @click="filter = 'Brevet'">Brevets</button>
-        <button :class="['filter-btn', { active: filter === 'Nom Commercial' }]" @click="filter = 'Nom Commercial'">Noms Commerciaux</button>
+        <button :class="['filter-btn', { active: filter === 'Tous' }]" @click="filter = 'Tous'">{{ t('dossiers.filterAll') }}</button>
+        <button :class="['filter-btn', { active: filter === 'Marque' }]" @click="filter = 'Marque'">{{ t('dossiers.filterBrands') }}</button>
+        <button :class="['filter-btn', { active: filter === 'Brevet' }]" @click="filter = 'Brevet'">{{ t('dossiers.filterPatents') }}</button>
+        <button :class="['filter-btn', { active: filter === 'Nom Commercial' }]" @click="filter = 'Nom Commercial'">{{ t('dossiers.filterNames') }}</button>
       </div>
       <div class="search-box">
-        <input type="text" v-model="store.searchQuery" placeholder="Rechercher un dossier...">
+        <input type="text" v-model="store.searchQuery" :placeholder="t('dossiers.searchPlaceholder')">
         <span class="search-icon" style="display: flex; align-items: center; justify-content: center;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </span>
@@ -71,8 +73,8 @@ const getStatusClass = (status: string) => {
 
     <!-- Results Count -->
     <div class="results-info mb-20" v-if="store.searchQuery || filter !== 'Tous'">
-      <span>{{ filteredDossiers.length }} résultat{{ filteredDossiers.length !== 1 ? 's' : '' }} trouvé{{ filteredDossiers.length !== 1 ? 's' : '' }}</span>
-      <button v-if="store.searchQuery" class="clear-btn" @click="store.searchQuery = ''">Effacer ×</button>
+      <span>{{ filteredDossiers.length === 1 ? t('dossiers.resultsSingular', { count: filteredDossiers.length }) : t('dossiers.resultsPlural', { count: filteredDossiers.length }) }}</span>
+      <button v-if="store.searchQuery" class="clear-btn" @click="store.searchQuery = ''">{{ t('common.clear') }}</button>
     </div>
 
     <!-- Dossiers List -->
@@ -86,30 +88,30 @@ const getStatusClass = (status: string) => {
               <svg v-else-if="dossier.icon === 'shop'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px;"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
               <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
             </span>
-            {{ dossier.type }}
+            {{ translateType(dossier.type) }}
           </div>
-          <div :class="['badge', getStatusClass(dossier.status)]">{{ dossier.status }}</div>
+          <div :class="['badge', getStatusClass(dossier.status)]">{{ translateStatus(dossier.status) }}</div>
         </div>
         
         <div class="card-body">
           <h3 class="dossier-name">{{ dossier.name }}</h3>
           <div class="dossier-meta">
             <div class="meta-item">
-              <span class="meta-label">Référence:</span>
+              <span class="meta-label">{{ t('dossiers.refLabel') }}</span>
               <span class="meta-value">{{ dossier.id }}</span>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Date de dépôt:</span>
+              <span class="meta-label">{{ t('dossiers.dateLabel') }}</span>
               <span class="meta-value">{{ dossier.date }}</span>
             </div>
           </div>
         </div>
         
         <div class="card-footer">
-          <span :class="['status-pill', getStatusClass(dossier.status)]">{{ dossier.status }}</span>
+          <span :class="['status-pill', getStatusClass(dossier.status)]">{{ translateStatus(dossier.status) }}</span>
           <div class="actions">
-            <button class="btn btn-primary btn-sm" @click="goToDetail(dossier.id)">Voir</button>
-            <button class="btn-icon" title="Supprimer ce dossier" @click="requestDelete(dossier.id)" style="display: inline-flex; align-items: center; justify-content: center; opacity: 0.6;">
+            <button class="btn btn-primary btn-sm" @click="goToDetail(dossier.id)">{{ t('common.view') }}</button>
+            <button class="btn-icon" :title="t('dossiers.deleteTitle')" @click="requestDelete(dossier.id)" style="display: inline-flex; align-items: center; justify-content: center; opacity: 0.6;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #ef4444;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
             </button>
           </div>
@@ -120,10 +122,10 @@ const getStatusClass = (status: string) => {
         <div class="empty-icon" style="display: flex; align-items: center; justify-content: center; margin-bottom: 15px; color: #94a3b8;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width: 48px; height: 48px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
         </div>
-        <h3>{{ store.searchQuery ? 'Aucun résultat' : 'Aucun dossier' }}</h3>
-        <p>{{ store.searchQuery ? `Aucun dossier ne correspond à "${store.searchQuery}".` : "Vous n'avez pas encore soumis de demande." }}</p>
-        <router-link v-if="!store.searchQuery" to="/portal/depot" class="btn btn-primary mt-20">Nouveau Dépôt</router-link>
-        <button v-else class="btn btn-secondary mt-20" @click="store.searchQuery = ''">Réinitialiser la recherche</button>
+        <h3>{{ store.searchQuery ? t('dossiers.emptySearchTitle') : t('dossiers.emptyTitle') }}</h3>
+        <p>{{ store.searchQuery ? t('dossiers.emptySearchDesc', { query: store.searchQuery }) : t('dossiers.emptyDesc') }}</p>
+        <router-link v-if="!store.searchQuery" to="/portal/depot" class="btn btn-primary mt-20">{{ t('dossiers.newFiling') }}</router-link>
+        <button v-else class="btn btn-secondary mt-20" @click="store.searchQuery = ''">{{ t('dossiers.resetSearch') }}</button>
       </div>
     </div>
 
@@ -133,11 +135,11 @@ const getStatusClass = (status: string) => {
         <div class="modal-icon" style="display: flex; align-items: center; justify-content: center; color: #f59e0b; margin-bottom: 15px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 48px; height: 48px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
         </div>
-        <h3>Confirmer la suppression</h3>
-        <p>Voulez-vous vraiment supprimer le dossier <strong>{{ confirmDeleteId }}</strong> ? Cette action est irréversible.</p>
+        <h3>{{ t('dossiers.confirmTitle') }}</h3>
+        <p v-html="t('dossiers.confirmDesc', { id: confirmDeleteId })"></p>
         <div class="modal-actions">
-          <button class="btn btn-secondary" @click="confirmDeleteId = null">Annuler</button>
-          <button class="btn btn-danger" @click="confirmDelete">Supprimer</button>
+          <button class="btn btn-secondary" @click="confirmDeleteId = null">{{ t('common.cancel') }}</button>
+          <button class="btn btn-danger" @click="confirmDelete">{{ t('common.delete') }}</button>
         </div>
       </div>
     </div>

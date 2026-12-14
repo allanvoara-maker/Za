@@ -327,16 +327,70 @@ const madridTaxes = [
 
       <!-- Classification de Nice Section -->
       <div v-else-if="activeTab === 'Classification de Nice'" class="fade-in">
-        <div class="text-center pct-section">
-          <div class="pct-card glass">
-            <div class="wipo-logo mb-20" style="background: #1976d2;">Classification de Nice</div>
-            <h2 class="mb-20" style="color: var(--primary-blue);">Aide au classement des produits et des services</h2>
-            <p class="mb-30" style="max-width: 700px; margin: 0 auto 30px auto; line-height: 1.6; color: var(--text-dark);">
-              La Classification de Nice est un système de classification internationale utilisé pour classer les produits et les services aux fins de l'enregistrement des marques.
-            </p>
-            <a href="https://webaccess.wipo.int/mgs/" target="_blank" class="wipo-btn glass-hover" style="background: #1976d2;">
-              Consulter la Classification sur l'OMPI (MGS)
-            </a>
+        <div class="pct-section">
+          <div class="nice-card">
+            <!-- Top brand accent line -->
+            <div class="nice-card-accent"></div>
+
+            <div class="nice-card-content">
+              <!-- Pill badge -->
+              <div class="nice-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="badge-icon">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                <span>Classification Internationale de Nice (OMPI)</span>
+              </div>
+
+              <h2 class="nice-title">Aide au classement des produits et des services</h2>
+              
+              <p class="nice-description">
+                La <strong>Classification de Nice</strong> est le système international officiel administré par l'OMPI, permettant d'identifier et de structurer avec précision les produits et services couverts par votre dépôt de marque.
+              </p>
+
+              <!-- Information Grid -->
+              <div class="nice-info-grid">
+                <div class="nice-info-item">
+                  <div class="nice-info-icon blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                      <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                  </div>
+                  <div class="nice-info-text">
+                    <strong>Classes 1 à 34 — Produits</strong>
+                    <span>Articles manufacturés, matières premières, équipements et marchandises</span>
+                  </div>
+                </div>
+
+                <div class="nice-info-item">
+                  <div class="nice-info-icon orange">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+                      <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                    </svg>
+                  </div>
+                  <div class="nice-info-text">
+                    <strong>Classes 35 à 45 — Services</strong>
+                    <span>Prestations commerciales, financières, télécoms, conseil et logistique</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Link Button -->
+              <div class="nice-action-area">
+                <a href="https://webaccess.wipo.int/mgs/" target="_blank" rel="noopener noreferrer" class="btn-nice-action">
+                  <span>Consulter le gestionnaire MGS sur l'OMPI</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                  </svg>
+                </a>
+                <span class="nice-action-note">Accès direct au Madrid Goods & Services Manager pour valider la formulation de vos classes</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -389,12 +443,16 @@ const madridTaxes = [
 
       <!-- General Section (Default Marques Content) -->
       <div v-else-if="activeTab === 'Présentation'" class="general-section fade-in">
+
         <!-- Section 1: C'est quoi? -->
         <section class="info-section glass row-section">
           <div class="text-block">
-            <div class="section-badge">⭐ À VOS MARQUES</div>
-            <h2>C'est quoi?</h2>
-            <p>Une <strong>marque</strong> est un <strong>signe</strong> qui permet de distinguer les <strong>produits</strong> ou les <strong>services</strong> d'une entreprise de ceux d'autres entreprises.</p>
+            <div class="section-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px;margin-right:5px;vertical-align:middle;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              À VOS MARQUES
+            </div>
+            <h2>C'est quoi une marque ?</h2>
+            <p>Une <strong>marque</strong> est un <strong>signe distinctif</strong> qui permet de différencier les <strong>produits</strong> ou les <strong>services</strong> d'une entreprise de ceux de ses concurrents.</p>
           </div>
           <div class="visual-block placeholder-logos">
             <div class="brand-item taf">taf</div>
@@ -407,49 +465,62 @@ const madridTaxes = [
         <!-- Section 2 & 3: Categories & Forms -->
         <div class="two-col-grid">
           <section class="info-section glass">
-            <h2>Quelles sont les catégories de marques existantes ?</h2>
+            <div class="section-icon-heading">
+              <div class="section-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M4 6h16M4 12h8M4 18h12"/></svg>
+              </div>
+              <h2>Catégories de marques</h2>
+            </div>
             <ul class="styled-list">
-              <li>Les marques de produits qui sont apposées sur les produits (produits alimentaires, vêtements, outillages et appareils, etc.)</li>
-              <li>Les marques de services servant à distinguer certains services exercés dans un cadre (banques, assurances, transports, télécommunications, restauration, etc.)</li>
+              <li>Les <strong>marques de produits</strong> apposées sur des articles de consommation (alimentaires, vêtements, outillages, appareils, etc.)</li>
+              <li>Les <strong>marques de services</strong> servant à distinguer des prestations (banques, assurances, transports, télécommunications, restauration, etc.)</li>
             </ul>
           </section>
 
           <section class="info-section glass">
-            <div class="flex-heading">
-              <h2>Quelles formes peut avoir une marque ?</h2>
+            <div class="section-icon-heading">
+              <div class="section-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              </div>
+              <h2>Formes d'une marque</h2>
               <div class="registered-mark">®</div>
             </div>
-            <p>Une marque de produits ou de services, individuelle ou collective, peut revêtir une multitude de formes.</p>
-            <p class="font-semibold mt-10">Les formes les plus classiques comprennent :</p>
+            <p>Une marque peut revêtir une multitude de formes, individuelles ou collectives.</p>
+            <p class="font-semibold mt-10">Formes les plus courantes :</p>
             <ul class="styled-list">
-              <li>les marques verbales (mots, noms, lettres, ou chiffres, désignations)</li>
-              <li>les marques figuratives (dessins, symboles, logos, hologrammes)</li>
-              <li>les marques complexes (combinaisons des marques verbales et figuratives)</li>
+              <li>Marques <strong>verbales</strong> — mots, noms, lettres, chiffres ou désignations</li>
+              <li>Marques <strong>figuratives</strong> — dessins, symboles, logos, hologrammes</li>
+              <li>Marques <strong>complexes</strong> — combinaison de marques verbales et figuratives</li>
             </ul>
-            <p class="mt-10 note">Les marques tridimensionnelles consistant en la forme particulière du l'emballage d'un produit, etc. On peut aussi trouver les marques sonores, olfactives (parfums), et les couleurs utilisées.</p>
+            <p class="mt-10 note">On distingue également les marques tridimensionnelles (formes d'emballage), les marques sonores, olfactives et chromatiques.</p>
           </section>
         </div>
 
         <section class="notice-section text-center">
-          <p>L'enregistrement d'une marque confère à son titulaire le droit d'interdire aux tiers tout usage commercial de la marque ou d'un nom commercial qui lui ressemble au point d'induire le public en erreur ou d'en attirer un profit pour des produits de la même enseigne que ceux protégés.</p>
+          <p>L'enregistrement d'une marque confère à son titulaire le droit exclusif d'interdire à tout tiers l'usage commercial d'un signe identique ou similaire susceptible d'induire le public en erreur, pour des produits ou services de même nature.</p>
         </section>
 
         <!-- Action Boxes -->
         <div class="action-grid">
           <div class="action-box procedure">
-            <h3>Procédure de demande d'enregistrement d'une marque</h3>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;margin-right:8px;vertical-align:middle;opacity:0.9;"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Procédure d'enregistrement
+            </h3>
             <div class="action-content">
-              <p>La protection d'une marque s'acquiert généralement par une demande de dépôt auprès de l'Office National de la Propriété Intellectuelle pour Madagascar. Seuls les droits pour chaque pays sont conférés par les législations des marques pour chaque pays.</p>
-              <p>Les taxes perçues ont un caractère obligatoire et leur admission à l'enregistrement est effective après des processus stricts et de rigueurs par OMAPI.</p>
+              <p>La protection d'une marque s'acquiert par dépôt d'une demande auprès de l'OMAPI — l'Office Malgache de la Propriété Industrielle. Les droits conférés sont territoriaux et propres à chaque pays.</p>
+              <p>Les taxes perçues sont obligatoires. L'admission à l'enregistrement intervient à l'issue d'un examen rigoureux conduit par les services de l'OMAPI.</p>
             </div>
           </div>
-          
+
           <div class="action-box protection">
-            <h3>Comment protéger une marque ?</h3>
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px;margin-right:8px;vertical-align:middle;opacity:0.9;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Comment protéger une marque ?
+            </h3>
             <div class="action-content">
-              <p>À cette fin, une demande d'enregistrement de la marque doit être déposée à l'OMAPI ou au sein de son portail web.</p>
-              <p>La demande doit contenir notamment une reproduction claire de la marque ainsi qu'une liste des produits ou services pour lesquels la marque est désignée. Le paiement des taxes prescrites est également une condition de recevabilité.</p>
-              <p>Il est à noter que les formulaires adéquats, qu'ils soient de dépôt ou d'étranger (en voie de transit) doivent être remplis avec précision.</p>
+              <p>Une demande d'enregistrement doit être déposée à l'OMAPI ou via le portail en ligne. Elle doit comporter une reproduction claire de la marque et la liste des produits ou services concernés.</p>
+              <p>Le paiement des taxes prescrites est une condition de recevabilité. Les formulaires de dépôt, qu'ils soient nationaux ou en transit international, doivent être remplis avec précision.</p>
             </div>
           </div>
         </div>
@@ -593,36 +664,170 @@ const madridTaxes = [
 }
 
 /* Original Marques Info Styles */
-.info-section { padding: 35px; border-left: 4px solid var(--accent-orange); transition: transform 0.3s ease, box-shadow 0.3s ease; }
-.info-section:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(31, 38, 135, 0.15); }
-.info-section h2 { color: var(--primary-blue); font-size: 1.5rem; margin-bottom: 20px; font-weight: 700; }
-.row-section { display: flex; align-items: center; gap: 40px; }
-.section-badge { display: inline-block; background: rgba(0, 136, 204, 0.1); color: var(--secondary-blue); padding: 5px 15px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; margin-bottom: 15px; }
+.general-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.info-section {
+  padding: 36px 40px;
+  border-left: 3px solid var(--accent-orange);
+  border-radius: 16px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.info-section:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(10, 58, 106, 0.1);
+}
+.info-section h2 {
+  color: var(--primary-blue);
+  font-size: 1.25rem;
+  margin-bottom: 18px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+/* Section heading with icon */
+.section-icon-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.section-icon-heading h2 {
+  margin-bottom: 0;
+  flex: 1;
+}
+.section-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(10, 58, 106, 0.08);
+  color: var(--primary-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.row-section { display: flex; align-items: center; gap: 48px; }
+.section-badge {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 136, 204, 0.08);
+  color: var(--secondary-blue);
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+  letter-spacing: 0.3px;
+}
 .visual-block { flex: 1; display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; }
-.brand-item { height: 60px; display: flex; justify-content: center; align-items: center; border-radius: 8px; font-weight: 800; font-size: 1.2rem; padding: 0 20px; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+.brand-item { height: 60px; display: flex; justify-content: center; align-items: center; border-radius: 10px; font-weight: 800; font-size: 1.2rem; padding: 0 20px; background: white; box-shadow: 0 4px 12px rgba(0,0,0,0.07); border: 1px solid #f1f5f9; }
 .taf { color: #d32f2f; font-family: 'Arial', sans-serif; font-size: 1.8rem; }
 .total { color: #d32f2f; font-family: 'Arial', sans-serif; border-left: 5px solid #000; border-right: 5px solid #000; }
 .generic.red { background: #d32f2f; width: 60px; border-radius: 50%; }
 .generic.blue { background: #1976d2; width: 80px; }
-.two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
-.flex-heading { display: flex; justify-content: space-between; align-items: flex-start; }
-.registered-mark { background: var(--primary-blue); color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 700; box-shadow: 0 4px 15px rgba(10, 58, 106, 0.3); }
-.styled-list { list-style: none; counter-reset: my-counter; }
-.styled-list li { position: relative; padding-left: 30px; margin-bottom: 15px; line-height: 1.6; color: var(--text-dark); }
-.styled-list li::before { content: '✓'; position: absolute; left: 0; top: 2px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background-color: var(--secondary-blue); color: var(--white); border-radius: 50%; font-size: 0.7rem; font-weight: bold; }
-.font-semibold { font-weight: 600; }
-.mt-10 { margin-top: 15px; }
-.note { font-size: 0.9rem; color: var(--text-light); font-style: italic; padding-left: 15px; border-left: 2px solid #ddd; }
-.notice-section { padding: 30px; background: rgba(10, 58, 106, 0.03); border-radius: 12px; border: 1px dashed rgba(10, 58, 106, 0.2); margin: 10px 0; }
-.notice-section p { font-weight: 500; color: var(--primary-blue); line-height: 1.7; }
-.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
-.action-box { border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.05); transition: transform 0.3s ease; }
-.action-box:hover { transform: translateY(-5px); }
-.action-box h3 { padding: 20px 25px; color: var(--white); font-size: 1.1rem; font-weight: 600; margin: 0; }
-.procedure h3 { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
-.protection h3 { background: linear-gradient(135deg, #38ef7d 0%, #11998e 100%); }
-.action-content { padding: 25px; background: var(--white); height: 100%; }
-.action-content p { margin-bottom: 15px; font-size: 0.95rem; line-height: 1.6; color: var(--text-light); }
+
+.two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.flex-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.flex-heading h2 { margin-bottom: 0; }
+.registered-mark {
+  background: var(--primary-blue);
+  color: white;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(10, 58, 106, 0.25);
+  flex-shrink: 0;
+}
+
+.styled-list { list-style: none; }
+.styled-list li {
+  position: relative;
+  padding-left: 32px;
+  margin-bottom: 14px;
+  line-height: 1.65;
+  color: var(--text-dark);
+  font-size: 0.95rem;
+}
+.styled-list li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background-color: var(--primary-blue);
+  color: var(--white);
+  border-radius: 6px;
+  font-size: 0.65rem;
+  font-weight: bold;
+}
+
+.font-semibold { font-weight: 600; color: var(--primary-blue); }
+.mt-10 { margin-top: 16px; }
+.note {
+  font-size: 0.875rem;
+  color: var(--text-light);
+  font-style: italic;
+  padding: 12px 16px;
+  border-left: 3px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 0 8px 8px 0;
+  line-height: 1.6;
+}
+
+.notice-section {
+  padding: 28px 36px;
+  background: rgba(10, 58, 106, 0.03);
+  border-radius: 14px;
+  border: 1px solid rgba(10, 58, 106, 0.1);
+}
+.notice-section p {
+  font-weight: 500;
+  color: var(--primary-blue);
+  line-height: 1.75;
+  font-size: 0.95rem;
+}
+
+.action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.action-box {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(10, 58, 106, 0.08);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  border: 1px solid #e8edf4;
+}
+.action-box:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 32px rgba(10, 58, 106, 0.14);
+}
+.action-box h3 {
+  padding: 20px 28px;
+  color: var(--white);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  line-height: 1.4;
+}
+.procedure h3 { background: linear-gradient(135deg, #0a3a6a 0%, #0d5091 100%); }
+.protection h3 { background: linear-gradient(135deg, #0088cc 0%, #0077b3 100%); }
+.action-content { padding: 24px 28px; background: var(--white); }
+.action-content p { margin-bottom: 12px; font-size: 0.925rem; line-height: 1.65; color: #475569; }
 
 /* Madrid Section Styles */
 .madrid-banner {
@@ -712,8 +917,184 @@ const madridTaxes = [
 .doc-icon { font-size: 1.5rem; margin-right: 15px; }
 .doc-title { font-size: 0.9rem; font-weight: 500; line-height: 1.4; }
 
+/* ── Classification de Nice Section Styles ── */
+.pct-section {
+  padding: 40px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.nice-card {
+  background: var(--white);
+  max-width: 840px;
+  width: 100%;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(10, 58, 106, 0.08), 0 1px 3px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e8edf4;
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.nice-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 50px rgba(10, 58, 106, 0.12);
+}
+
+.nice-card-accent {
+  height: 4px;
+  background: linear-gradient(90deg, var(--primary-blue) 0%, var(--secondary-blue) 60%, var(--accent-orange) 100%);
+}
+
+.nice-card-content {
+  padding: 48px 44px;
+  text-align: center;
+}
+
+.nice-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 58, 106, 0.06);
+  color: var(--primary-blue);
+  padding: 7px 18px;
+  border-radius: 30px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.3px;
+  border: 1px solid rgba(10, 58, 106, 0.12);
+  margin-bottom: 22px;
+}
+
+.nice-badge .badge-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--secondary-blue);
+}
+
+.nice-title {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--primary-blue);
+  margin-bottom: 14px;
+  letter-spacing: -0.3px;
+  line-height: 1.3;
+}
+
+.nice-description {
+  max-width: 680px;
+  margin: 0 auto 34px auto;
+  font-size: 0.98rem;
+  line-height: 1.7;
+  color: #475569;
+}
+
+.nice-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  max-width: 740px;
+  margin: 0 auto 36px auto;
+  text-align: left;
+}
+
+.nice-info-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 22px;
+  background: #f8fafc;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.nice-info-item:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 14px rgba(10, 58, 106, 0.06);
+  transform: translateY(-1px);
+}
+
+.nice-info-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nice-info-icon.blue {
+  background: rgba(10, 58, 106, 0.08);
+  color: var(--primary-blue);
+}
+
+.nice-info-icon.orange {
+  background: rgba(242, 97, 34, 0.1);
+  color: var(--accent-orange);
+}
+
+.nice-info-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.nice-info-text strong {
+  color: var(--primary-blue);
+  font-size: 0.93rem;
+  font-weight: 700;
+}
+
+.nice-info-text span {
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.nice-action-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-nice-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 28px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 0.93rem;
+  background: var(--primary-blue);
+  color: #ffffff;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(10, 58, 106, 0.28);
+  transition: all 0.2s ease;
+  font-family: inherit;
+  letter-spacing: 0.1px;
+}
+
+.btn-nice-action:hover {
+  background: var(--secondary-blue);
+  box-shadow: 0 6px 20px rgba(0, 136, 204, 0.35);
+  transform: translateY(-1px);
+}
+
+.nice-action-note {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-style: italic;
+}
+
 @media (max-width: 992px) {
-  .row-section { flex-direction: column; }
-  .two-col-grid, .action-grid { grid-template-columns: 1fr; }
+  .row-section { flex-direction: column; gap: 28px; }
+  .two-col-grid, .action-grid, .nice-info-grid { grid-template-columns: 1fr; }
+  .info-section { padding: 28px 24px; }
+  .action-content { padding: 20px 24px; }
+  .nice-card-content { padding: 36px 24px; }
 }
 </style>

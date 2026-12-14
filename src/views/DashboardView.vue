@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApplicationStore } from '../stores/applicationStore'
 import { useAuth } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
 import { Line } from 'vue-chartjs'
 import { Chart as ChartJS, Title, Tooltip, Legend, PointElement, LineElement, CategoryScale, LinearScale, Filler } from 'chart.js'
 
@@ -12,6 +13,7 @@ ChartJS.register(Title, Tooltip, Legend, PointElement, LineElement, CategoryScal
 const store  = useApplicationStore()
 const router = useRouter()
 const { currentUser } = useAuth()
+const { lang, t } = usePortalI18n()
 
 const showNotifications = ref(false)
 const notificationTab = ref<'notif' | 'alertes'>('notif')
@@ -26,11 +28,11 @@ const demandesEnCours = computed(() => store.dossiers.filter(d => d.status.inclu
 const dossiersEnregistres = computed(() => store.dossiers.filter(d => d.status.includes('Enregistré') || d.status.includes('Publié')).length)
 const totalDossiers = computed(() => store.dossiers.length)
 
-const selectedPeriod = ref('Cette semaine')
+const selectedPeriod = ref<'week' | 'month' | 'year'>('year')
 
 // Dynamic and realistic chart data based on actual dossier created_at timestamps
 const chartData = computed(() => {
-  if (selectedPeriod.value === 'Ce mois-ci') {
+  if (selectedPeriod.value === 'month') {
     // Show every day of the current month up to today
     const now = new Date()
     const currentYear = now.getFullYear()
@@ -58,7 +60,7 @@ const chartData = computed(() => {
       labels,
       datasets: [
         {
-          label: 'Activité de dépôt',
+          label: t('dash.datasetActivity'),
           borderColor: '#0088CC',
           backgroundColor: 'rgba(0, 136, 204, 0.1)',
           borderWidth: 3,
@@ -71,12 +73,14 @@ const chartData = computed(() => {
         }
       ]
     }
-  } else if (selectedPeriod.value === 'Cette année') {
+  } else if (selectedPeriod.value === 'year') {
     const now = new Date()
     const currentYear = now.getFullYear()
     const currentMonth = now.getMonth()
 
-    const monthsList = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc']
+    const monthsList = lang.value === 'en'
+      ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      : ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc']
     // Only display months up to the current month in the current year
     const labels = monthsList.slice(0, currentMonth + 1)
 
@@ -92,7 +96,7 @@ const chartData = computed(() => {
       labels,
       datasets: [
         {
-          label: 'Activité de dépôt',
+          label: t('dash.datasetActivity'),
           borderColor: '#0088CC',
           backgroundColor: 'rgba(0, 136, 204, 0.1)',
           borderWidth: 3,
@@ -106,10 +110,12 @@ const chartData = computed(() => {
       ]
     }
   } else {
-    // Cette semaine: last 7 days ending today, with day name labels
+    // week: last 7 days ending today, with day name labels
     const labels: string[] = []
     const data: number[] = []
-    const daysShort = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
+    const daysShort = lang.value === 'en'
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 
     for (let i = 6; i >= 0; i--) {
       const targetDate = new Date()
@@ -131,7 +137,7 @@ const chartData = computed(() => {
       labels,
       datasets: [
         {
-          label: 'Activité de dépôt',
+          label: t('dash.datasetActivity'),
           borderColor: '#0088CC',
           backgroundColor: 'rgba(0, 136, 204, 0.1)',
           borderWidth: 3,
@@ -189,10 +195,8 @@ const handleMarkAllRead = () => {
     <div class="header-section mb-30">
       <div class="header-top">
         <div>
-          <h1 class="page-title text-blue">Tableau de bord</h1>
-          <p class="text-light-grey">
-            Bienvenue sur votre espace privé, <strong>{{ currentUser?.name || 'Utilisateur' }}</strong>. Voici le résumé de vos activités.
-          </p>
+          <h1 class="page-title text-blue">{{ t('dash.title') }}</h1>
+          <p class="text-light-grey" v-html="t('dash.welcome', { name: currentUser?.name || t('common.user') })"></p>
         </div>
 
         <!-- Notification Bell Quickview -->
@@ -204,8 +208,8 @@ const handleMarkAllRead = () => {
 
           <div v-if="showNotifications" class="notif-dropdown">
             <div class="notif-header">
-              <span>Notifications</span>
-              <button class="mark-read-btn" @click="handleMarkAllRead">Tout marquer comme lu</button>
+              <span>{{ t('dash.notifications') }}</span>
+              <button class="mark-read-btn" @click="handleMarkAllRead">{{ t('dash.markAllRead') }}</button>
             </div>
             <div class="notif-list">
               <div
@@ -217,7 +221,7 @@ const handleMarkAllRead = () => {
                 <div class="notif-date">{{ n.date }}</div>
               </div>
               <div v-if="store.notifications.length === 0" class="notif-empty">
-                Aucune notification.
+                {{ t('dash.noNotifications') }}
               </div>
             </div>
           </div>
@@ -230,10 +234,10 @@ const handleMarkAllRead = () => {
       <!-- Card 1: Orange -->
       <div class="kpi-card bg-orange">
         <div class="kpi-content">
-          <span class="kpi-label">Demandes en cours</span>
+          <span class="kpi-label">{{ t('dash.kpiOngoing') }}</span>
           <span class="kpi-value">{{ demandesEnCours }}</span>
           <div class="kpi-trend">
-            <span>+20% ce mois-ci</span>
+            <span>{{ t('dash.kpiOngoingTrend') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -244,10 +248,10 @@ const handleMarkAllRead = () => {
       <!-- Card 2: Sky Blue -->
       <div class="kpi-card bg-sky-blue">
         <div class="kpi-content">
-          <span class="kpi-label">Dossiers enregistrés</span>
+          <span class="kpi-label">{{ t('dash.kpiRegistered') }}</span>
           <span class="kpi-value">{{ dossiersEnregistres }}</span>
           <div class="kpi-trend">
-            <span>+15% ce mois-ci</span>
+            <span>{{ t('dash.kpiRegisteredTrend') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -258,10 +262,10 @@ const handleMarkAllRead = () => {
       <!-- Card 3: Dark Blue -->
       <div class="kpi-card bg-dark-blue">
         <div class="kpi-content">
-          <span class="kpi-label">Total dossiers</span>
+          <span class="kpi-label">{{ t('dash.kpiTotal') }}</span>
           <span class="kpi-value">{{ totalDossiers }}</span>
           <div class="kpi-trend">
-            <span>Actifs</span>
+            <span>{{ t('dash.kpiTotalTrend') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -272,11 +276,11 @@ const handleMarkAllRead = () => {
       <!-- Card 4: Teal -->
       <div class="kpi-card bg-teal">
         <div class="kpi-content">
-          <span class="kpi-label">Taxes réglées</span>
+          <span class="kpi-label">{{ t('dash.kpiPaid') }}</span>
           <span class="kpi-value">195k Ar</span>
           <div class="kpi-trend">
             <span style="display: inline-flex; align-items: center; gap: 4px;">
-              Payé
+              {{ t('dash.kpiPaidStatus') }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; color: #ffffff;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
             </span>
           </div>
@@ -287,11 +291,13 @@ const handleMarkAllRead = () => {
       </div>
     </div>
 
-    <!-- Quick action bar like "Gestion des objectifs" -->
+    <!-- Quick action bar -->
     <div class="action-bar mb-30">
       <router-link to="/portal/depot" class="btn-action-primary">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; margin-right: 8px;"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-        Gestion et Nouveau Dépôt
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 15px; height: 15px;">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        {{ t('dash.newFilingBtn') }}
       </router-link>
     </div>
 
@@ -303,22 +309,22 @@ const handleMarkAllRead = () => {
           <div class="card-header">
             <h3 class="analytics-title" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #0088CC;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
-              Évolution des dépôts
+              {{ t('dash.evolutionTitle') }}
             </h3>
             <select class="period-select" v-model="selectedPeriod">
-              <option>Cette semaine</option>
-              <option>Ce mois-ci</option>
-              <option>Cette année</option>
+              <option value="week">{{ t('admin.periodWeek') }}</option>
+              <option value="month">{{ t('admin.periodMonth') }}</option>
+              <option value="year">{{ t('admin.periodYear') }}</option>
             </select>
           </div>
           <div class="chart-wrapper">
             <Line :data="chartData" :options="chartOptions" />
           </div>
           <div class="chart-legend-custom mt-15">
-            <span class="legend-item"><span class="dot green"></span> Faible</span>
-            <span class="legend-item"><span class="dot orange"></span> Moyen</span>
-            <span class="legend-item"><span class="dot blue"></span> Élevé</span>
-            <span class="legend-item"><span class="dot dark-blue"></span> Très élevé</span>
+            <span class="legend-item"><span class="dot green"></span> {{ t('dash.legendLow') }}</span>
+            <span class="legend-item"><span class="dot orange"></span> {{ t('dash.legendMedium') }}</span>
+            <span class="legend-item"><span class="dot blue"></span> {{ t('dash.legendHigh') }}</span>
+            <span class="legend-item"><span class="dot dark-blue"></span> {{ t('dash.legendVeryHigh') }}</span>
           </div>
         </div>
 
@@ -326,15 +332,15 @@ const handleMarkAllRead = () => {
         <div class="analytics-card glass side-metrics-card">
           <h3 class="analytics-title mb-20" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #0A3A6A;"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-            Métriques OMAPI
+            {{ t('dash.metricsTitle') }}
           </h3>
           <div class="side-metrics-list">
             
             <div class="metric-row-item soft-green">
               <div class="row-details">
-                <span class="row-label">Marques actives</span>
+                <span class="row-label">{{ t('dash.activeBrands') }}</span>
                 <span class="row-val">{{ store.dossiers.filter(d => d.type === 'Marque').length }}</span>
-                <span class="row-sub">Dépôts de marque validés</span>
+                <span class="row-sub">{{ t('dash.activeBrandsSub') }}</span>
               </div>
               <div class="row-icon-circle">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #166534;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
@@ -343,9 +349,9 @@ const handleMarkAllRead = () => {
 
             <div class="metric-row-item soft-purple">
               <div class="row-details">
-                <span class="row-label">Brevets validés</span>
+                <span class="row-label">{{ t('dash.validatedPatents') }}</span>
                 <span class="row-val">{{ store.dossiers.filter(d => d.type === 'Brevet').length }}</span>
-                <span class="row-sub">Inventions enregistrées</span>
+                <span class="row-sub">{{ t('dash.validatedPatentsSub') }}</span>
               </div>
               <div class="row-icon-circle">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #6b21a8;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
@@ -354,9 +360,9 @@ const handleMarkAllRead = () => {
 
             <div class="metric-row-item soft-orange">
               <div class="row-details">
-                <span class="row-label">Note globale service</span>
+                <span class="row-label">{{ t('dash.globalRating') }}</span>
                 <span class="row-val">4.8 / 5</span>
-                <span class="row-sub">Satisfaction usagers</span>
+                <span class="row-sub">{{ t('dash.globalRatingSub') }}</span>
               </div>
               <div class="row-icon-circle">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #92400e;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
@@ -378,19 +384,19 @@ const handleMarkAllRead = () => {
             :class="['tab-btn', { active: notificationTab === 'notif' }]" 
             @click="notificationTab = 'notif'"
           >
-            Notifications
+            {{ t('dash.tabNotif') }}
           </button>
           <button 
             :class="['tab-btn', { active: notificationTab === 'alertes' }]" 
             @click="notificationTab = 'alertes'"
           >
-            Alertes
+            {{ t('dash.tabAlerts') }}
           </button>
         </div>
 
         <div class="tab-content" v-if="notificationTab === 'notif'">
           <div class="notif-settings-row">
-            <span class="settings-text">M\'avertir pour chaque mise à jour de dossier</span>
+            <span class="settings-text">{{ t('dash.notifyUpdates') }}</span>
             <label class="switch-toggle">
               <input type="checkbox" checked />
               <span class="slider-toggle"></span>
@@ -409,7 +415,7 @@ const handleMarkAllRead = () => {
               </div>
             </div>
             <div v-if="store.notifications.length === 0" class="no-activity">
-              Aucune notification récente.
+              {{ t('dash.noRecentNotif') }}
             </div>
           </div>
         </div>
@@ -417,14 +423,14 @@ const handleMarkAllRead = () => {
         <div class="tab-content alertes-content" v-else>
           <div class="quick-notif-item alert-danger" style="display: flex; align-items: flex-start; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #c53030; flex-shrink: 0; margin-top: 2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-            <span><strong>Échéance annuelle :</strong> N'oubliez pas d'acquitter les annuités de brevets avant le 30 Juin pour éviter la déchéance de vos droits.</span>
+            <span><strong>{{ t('dash.alertTitle') }}</strong> {{ t('dash.alertBody') }}</span>
           </div>
         </div>
       </div>
 
       <!-- 5 Last Contacts / Team Members overlapping circles -->
       <div class="bottom-card glass last-users-card">
-        <h3 class="analytics-title mb-20">Derniers Contacts Actifs</h3>
+        <h3 class="analytics-title mb-20">{{ t('dash.lastContacts') }}</h3>
         <div class="overlapping-circles-row">
           <div class="circles-container">
             <div class="avatar-circle av-orange" title="Andry">AN</div>
@@ -436,7 +442,7 @@ const handleMarkAllRead = () => {
           </div>
         </div>
         <p class="users-card-desc">
-          Examinateurs OMAPI et Mandataires agréés associés à vos dossiers récents. Cliquez sur le bouton "+" pour démarrer un nouvel échange.
+          {{ t('dash.lastContactsDesc') }}
         </p>
       </div>
 
@@ -604,28 +610,33 @@ const handleMarkAllRead = () => {
   border: 1px solid rgba(255,255,255,0.1);
 }
 
-/* Action button bar like the orange "Gestion des objectifs" button in image */
+/* Action button bar */
 .action-bar {
   display: flex;
   justify-content: flex-end;
 }
 .btn-action-primary {
-  background: #f59e0b;
+  background: #0a3a6a;
   color: white;
-  font-weight: 700;
+  font-weight: 600;
   padding: 10px 20px;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
-  transition: all 0.2s;
-  display: flex;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  letter-spacing: 0.1px;
+  box-shadow: 0 4px 14px rgba(10, 58, 106, 0.28);
+  transition: all 0.18s ease;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  font-family: inherit;
 }
 .btn-action-primary:hover {
-  background: #d97706;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+  background: #0088cc;
+  box-shadow: 0 6px 18px rgba(0, 136, 204, 0.3);
   transform: translateY(-1px);
+}
+.btn-action-primary:active {
+  transform: translateY(0);
 }
 
 /* Analytics section layout */

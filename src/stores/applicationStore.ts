@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import axios from 'axios'
+import { usePortalI18n } from '../composables/usePortalI18n'
 
 const API_URL = 'http://localhost:3000/api'
 
@@ -54,15 +55,28 @@ export const useApplicationStore = defineStore('application', () => {
   >([])
 
   const unreadCount = ref(0)
+  const unreadMessagesCount = ref(0)
+
+  const fetchUnreadMessagesCount = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/messages`)
+      const rows = Array.isArray(response.data) ? response.data : []
+      unreadMessagesCount.value = rows.filter((t: any) => Number(t.unread_count) > 0).length
+    } catch {
+      // Keep current count if API fails
+    }
+  }
 
   const fetchNotifications = async () => {
     try {
+      const { lang } = usePortalI18n()
+      const locale = lang.value === 'en' ? 'en-US' : 'fr-FR'
       const response = await axios.get(`${API_URL}/notifications`)
       notifications.value = response.data.map((n: any) => ({
         id: n.id,
         message: n.message,
         read: n.is_read === 1,
-        date: new Date(n.created_at).toLocaleDateString('fr-FR', {
+        date: new Date(n.created_at).toLocaleDateString(locale, {
           day: '2-digit',
           month: 'short',
           year: 'numeric',
@@ -283,14 +297,18 @@ export const useApplicationStore = defineStore('application', () => {
       })
 
       // Add notification locally (backend also creates one)
-      const today = new Date().toLocaleDateString('fr-FR', {
+      const { lang } = usePortalI18n()
+      const today = new Date().toLocaleDateString(lang.value === 'en' ? 'en-US' : 'fr-FR', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
       })
       notifications.value.unshift({
         id: 'n' + Date.now(),
-        message: `Votre dossier "${response.data.name}" (${response.data.id}) a été soumis avec succès.`,
+        message:
+          lang.value === 'en'
+            ? `Your filing "${response.data.name}" (${response.data.id}) was submitted successfully.`
+            : `Votre dossier "${response.data.name}" (${response.data.id}) a été soumis avec succès.`,
         read: false,
         date: today,
       })
@@ -371,7 +389,8 @@ export const useApplicationStore = defineStore('application', () => {
         }
       }
 
-      const today = new Date().toLocaleDateString('fr-FR', {
+      const { lang } = usePortalI18n()
+      const today = new Date().toLocaleDateString(lang.value === 'en' ? 'en-US' : 'fr-FR', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -401,7 +420,10 @@ export const useApplicationStore = defineStore('application', () => {
 
         notifications.value.unshift({
           id: 'n' + Date.now() + Math.random(),
-          message: `Votre dossier "${response.data.name}" (${response.data.id}) a été soumis avec succès.`,
+          message:
+            lang.value === 'en'
+              ? `Your filing "${response.data.name}" (${response.data.id}) was submitted successfully.`
+              : `Votre dossier "${response.data.name}" (${response.data.id}) a été soumis avec succès.`,
           read: false,
           date: today,
         })
@@ -501,6 +523,7 @@ export const useApplicationStore = defineStore('application', () => {
     searchQuery,
     notifications,
     unreadCount,
+    unreadMessagesCount,
     // Wizard
     currentStep,
     isBatchMode,
@@ -514,6 +537,7 @@ export const useApplicationStore = defineStore('application', () => {
     setStep,
     fetchDossiers,
     fetchNotifications,
+    fetchUnreadMessagesCount,
     submitApplication,
     deleteDossier,
     markAllRead,

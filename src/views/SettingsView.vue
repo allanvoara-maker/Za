@@ -2,8 +2,10 @@
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { useAuth } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
 
 const { currentUser } = useAuth()
+const { t } = usePortalI18n()
 const API_URL = 'http://localhost:3000/api'
 
 // Profile form
@@ -36,7 +38,7 @@ const saveProfile = async () => {
   profileError.value = ''
   profileSuccess.value = ''
   if (!name.value.trim() || !email.value.trim()) {
-    profileError.value = 'Le nom et l\'email sont obligatoires.'
+    profileError.value = t('settings.errProfileEmpty')
     return
   }
   profileLoading.value = true
@@ -49,9 +51,9 @@ const saveProfile = async () => {
     stored.initials = res.data.user.name.substring(0, 2).toUpperCase()
     localStorage.setItem('portalUser', JSON.stringify(stored))
     currentUser.value = stored
-    profileSuccess.value = 'Profil mis à jour avec succès !'
+    profileSuccess.value = t('settings.profileSuccess')
   } catch (err: any) {
-    profileError.value = err?.response?.data?.message || 'Erreur lors de la mise à jour.'
+    profileError.value = err?.response?.data?.message || t('settings.profileErr')
   } finally {
     profileLoading.value = false
   }
@@ -61,15 +63,15 @@ const changePassword = async () => {
   pwdError.value = ''
   pwdSuccess.value = ''
   if (!currentPassword.value || !newPassword.value || !confirmPassword.value) {
-    pwdError.value = 'Tous les champs de mot de passe sont requis.'
+    pwdError.value = t('settings.errPwdEmpty')
     return
   }
   if (newPassword.value.length < 6) {
-    pwdError.value = 'Le nouveau mot de passe doit contenir au moins 6 caractères.'
+    pwdError.value = t('settings.errPwdShort')
     return
   }
   if (newPassword.value !== confirmPassword.value) {
-    pwdError.value = 'Les nouveaux mots de passe ne correspondent pas.'
+    pwdError.value = t('settings.errPwdMismatch')
     return
   }
   pwdLoading.value = true
@@ -80,12 +82,12 @@ const changePassword = async () => {
       currentPassword: currentPassword.value,
       newPassword: newPassword.value
     })
-    pwdSuccess.value = 'Mot de passe modifié avec succès !'
+    pwdSuccess.value = t('settings.pwdSuccess')
     currentPassword.value = ''
     newPassword.value = ''
     confirmPassword.value = ''
   } catch (err: any) {
-    pwdError.value = err?.response?.data?.message || 'Erreur lors du changement de mot de passe.'
+    pwdError.value = err?.response?.data?.message || t('settings.pwdErr')
   } finally {
     pwdLoading.value = false
   }
@@ -97,9 +99,9 @@ const changePassword = async () => {
     <div class="page-header mb-30">
       <h1 style="display: inline-flex; align-items: center; gap: 8px;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px; color: #0A3A6A;"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        Paramètres du compte
+        {{ t('settings.title') }}
       </h1>
-      <p class="subtitle">Gérez votre profil et votre sécurité</p>
+      <p class="subtitle">{{ t('settings.subtitle') }}</p>
     </div>
 
     <div class="settings-grid">
@@ -109,8 +111,8 @@ const changePassword = async () => {
         <div class="card-header">
           <div class="avatar">{{ currentUser?.initials || '??' }}</div>
           <div>
-            <h2>Informations personnelles</h2>
-            <p class="card-subtitle">Modifiez votre nom et votre adresse email</p>
+            <h2>{{ t('settings.personalInfo') }}</h2>
+            <p class="card-subtitle">{{ t('settings.personalSub') }}</p>
           </div>
         </div>
 
@@ -125,21 +127,21 @@ const changePassword = async () => {
 
         <form @submit.prevent="saveProfile" class="settings-form">
           <div class="form-group">
-            <label>Nom complet</label>
-            <input v-model="name" type="text" placeholder="Votre nom" :disabled="profileLoading">
+            <label>{{ t('settings.fullName') }}</label>
+            <input v-model="name" type="text" :placeholder="t('settings.fullNamePh')" :disabled="profileLoading">
           </div>
           <div class="form-group">
-            <label>Adresse email</label>
-            <input v-model="email" type="email" placeholder="votre@email.com" :disabled="profileLoading">
+            <label>{{ t('settings.email') }}</label>
+            <input v-model="email" type="email" :placeholder="t('settings.emailPh')" :disabled="profileLoading">
           </div>
           <div class="form-group">
-            <label>Rôle</label>
-            <input :value="currentUser?.role === 'admin' ? 'Administrateur' : 'Client'" type="text" disabled class="readonly-field">
+            <label>{{ t('settings.role') }}</label>
+            <input :value="currentUser?.role === 'admin' ? t('settings.roleAdmin') : t('settings.roleClient')" type="text" disabled class="readonly-field">
           </div>
           <button type="submit" class="btn btn-primary" :disabled="profileLoading" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg v-if="profileLoading" class="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="width: 16px; height: 16px; animation: spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.25"></circle><path d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor"></path></svg>
             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-            {{ profileLoading ? 'Enregistrement...' : 'Enregistrer les modifications' }}
+            {{ profileLoading ? t('settings.saving') : t('settings.saveChanges') }}
           </button>
         </form>
       </div>
@@ -151,8 +153,8 @@ const changePassword = async () => {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px; color: #ffffff;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           </div>
           <div>
-            <h2>Sécurité</h2>
-            <p class="card-subtitle">Changez votre mot de passe</p>
+            <h2>{{ t('settings.security') }}</h2>
+            <p class="card-subtitle">{{ t('settings.securitySub') }}</p>
           </div>
         </div>
 
@@ -167,21 +169,21 @@ const changePassword = async () => {
 
         <form @submit.prevent="changePassword" class="settings-form">
           <div class="form-group">
-            <label>Mot de passe actuel</label>
+            <label>{{ t('settings.currentPwd') }}</label>
             <input v-model="currentPassword" type="password" placeholder="••••••••" :disabled="pwdLoading">
           </div>
           <div class="form-group">
-            <label>Nouveau mot de passe</label>
-            <input v-model="newPassword" type="password" placeholder="Minimum 6 caractères" :disabled="pwdLoading">
+            <label>{{ t('settings.newPwd') }}</label>
+            <input v-model="newPassword" type="password" :placeholder="t('settings.newPwdPh')" :disabled="pwdLoading">
           </div>
           <div class="form-group">
-            <label>Confirmer le nouveau mot de passe</label>
-            <input v-model="confirmPassword" type="password" placeholder="Répétez le nouveau mot de passe" :disabled="pwdLoading">
+            <label>{{ t('settings.confirmPwd') }}</label>
+            <input v-model="confirmPassword" type="password" :placeholder="t('settings.confirmPwdPh')" :disabled="pwdLoading">
           </div>
           <button type="submit" class="btn btn-primary" :disabled="pwdLoading" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg v-if="pwdLoading" class="animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" style="width: 16px; height: 16px; animation: spin 1s linear infinite;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.25"></circle><path d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor"></path></svg>
             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            {{ pwdLoading ? 'Modification...' : 'Changer le mot de passe' }}
+            {{ pwdLoading ? t('settings.modifying') : t('settings.changePwd') }}
           </button>
         </form>
       </div>
@@ -190,30 +192,30 @@ const changePassword = async () => {
       <div class="settings-card info-card">
         <h2 style="display: inline-flex; align-items: center; gap: 8px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0099cc;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          À propos du portail
+          {{ t('settings.aboutTitle') }}
         </h2>
         <div class="info-list">
           <div class="info-row">
-            <span class="info-key">Application</span>
-            <span class="info-val">OMAPI Portail E-Branding</span>
+            <span class="info-key">{{ t('settings.appLabel') }}</span>
+            <span class="info-val">{{ t('settings.appVal') }}</span>
           </div>
           <div class="info-row">
-            <span class="info-key">Version</span>
+            <span class="info-key">{{ t('settings.versionLabel') }}</span>
             <span class="info-val">1.0.0</span>
           </div>
           <div class="info-row">
-            <span class="info-key">Support</span>
+            <span class="info-key">{{ t('settings.supportLabel') }}</span>
             <span class="info-val">
               <a href="mailto:support@omapi.mg">support@omapi.mg</a>
             </span>
           </div>
           <div class="info-row">
-            <span class="info-key">Téléphone</span>
+            <span class="info-key">{{ t('settings.phoneLabel') }}</span>
             <span class="info-val">+261 20 22 434 19</span>
           </div>
           <div class="info-row">
-            <span class="info-key">Adresse</span>
-            <span class="info-val">Antananarivo, Madagascar</span>
+            <span class="info-key">{{ t('settings.addressLabel') }}</span>
+            <span class="info-val">{{ t('settings.addressVal') }}</span>
           </div>
         </div>
       </div>

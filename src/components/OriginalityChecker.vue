@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import axios from 'axios'
+import { usePortalI18n } from '../composables/usePortalI18n'
+
+const { t, translateStatus } = usePortalI18n()
 
 const props = defineProps<{
   brandName: string
@@ -18,6 +21,7 @@ interface Match {
   owner: string
   country: string
   status: string
+  isLocation?: boolean
   similarity: number
   details: {
     exact: boolean
@@ -80,7 +84,7 @@ function animateScore(targetScore: number) {
 
 const checkOriginality = async () => {
   if (!props.brandName.trim()) {
-    error.value = 'Veuillez saisir un nom de marque avant de lancer la vérification.'
+    error.value = t('orig.errEmptyName')
     return
   }
 
@@ -129,7 +133,7 @@ const checkOriginality = async () => {
     }
   } catch (err: any) {
     console.error(err)
-    error.value = err.response?.data?.message || 'Erreur lors de la vérification de l\'originalité. Veuillez réessayer.'
+    error.value = err.response?.data?.message || t('orig.errCheck')
     emit('report', null)
   } finally {
     loading.value = false
@@ -160,9 +164,9 @@ const getScoreColor = (val: number) => {
 }
 
 const getScoreLabel = (val: number) => {
-  if (val >= 80) return 'Très Original'
-  if (val >= 50) return 'Modérément Original'
-  return 'Risque Élevé de Confusion'
+  if (val >= 80) return t('detail.scoreHigh')
+  if (val >= 50) return t('detail.scoreMed')
+  return t('detail.scoreLow')
 }
 
 const getScoreClass = (val: number) => {
@@ -188,10 +192,10 @@ const getScoreClass = (val: number) => {
         <span v-else style="display: inline-flex; align-items: center; justify-content: center;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: white;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </span>
-        <span>Vérifier la conformité & l'originalité</span>
+        <span>{{ t('orig.btnCheck') }}</span>
       </button>
       <span class="info-note" v-if="!brandName.trim()">
-        Saisissez un nom de marque ci-dessus pour activer l'analyse.
+        {{ t('orig.hintEnterName') }}
       </span>
     </div>
 
@@ -220,10 +224,10 @@ const getScoreClass = (val: number) => {
         <span class="violation-icon" style="display: flex; align-items: center; justify-content: center; color: #ef4444;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px;"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
         </span>
-        <h3 class="violation-title">Directives communautaires non respectées (Nom de marque)</h3>
+        <h3 class="violation-title">{{ t('orig.violationTitle') }}</h3>
       </div>
       <p class="violation-reason">{{ explanation }}</p>
-      <p class="violation-instruction">Veuillez modifier le nom pour pouvoir poursuivre l'analyse d'originalité et la soumission du dossier.</p>
+      <p class="violation-instruction">{{ t('orig.violationInstr') }}</p>
     </div>
 
     <!-- Description Validation Error Panel -->
@@ -232,10 +236,10 @@ const getScoreClass = (val: number) => {
         <span class="violation-icon" style="display: flex; align-items: center; justify-content: center; color: #ea580c;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
         </span>
-        <h3 class="violation-title" style="color: #ea580c;">Description non valide</h3>
+        <h3 class="violation-title" style="color: #ea580c;">{{ t('orig.descErrTitle') }}</h3>
       </div>
       <p class="violation-reason">{{ descriptionError }}</p>
-      <p class="violation-instruction" style="color: #ea580c; font-weight: 600;">Veuillez modifier la description ci-dessous pour pouvoir poursuivre.</p>
+      <p class="violation-instruction" style="color: #ea580c; font-weight: 600;">{{ t('orig.descErrInstr') }}</p>
     </div>
 
     <!-- Results Panel -->
@@ -243,8 +247,8 @@ const getScoreClass = (val: number) => {
       
       <div class="results-header">
         <div class="header-text">
-          <h3 class="panel-subtitle">Analyse d'Originalité</h3>
-          <p class="checked-meta">Comparé à {{ checkedCount }} marques internationales en temps réel.</p>
+          <h3 class="panel-subtitle">{{ t('orig.resultsTitle') }}</h3>
+          <p class="checked-meta">{{ t('orig.comparedCount', { count: checkedCount }) }}</p>
         </div>
         <div class="header-badge-row">
           <button 
@@ -257,7 +261,7 @@ const getScoreClass = (val: number) => {
             <span style="display: flex; align-items: center; justify-content: center;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
             </span>
-            <span>{{ showManualSuggestions ? 'Masquer' : 'Suggestions' }}</span>
+            <span>{{ showManualSuggestions ? t('orig.hideSuggestions') : t('orig.showSuggestions') }}</span>
           </button>
           <div class="badge-status" :class="getScoreClass(score)">
             {{ getScoreLabel(score) }}
@@ -292,7 +296,7 @@ const getScoreClass = (val: number) => {
             />
             <!-- Animated score counter -->
             <text class="gauge-text-num" x="50" y="52">{{ animatedScore }}%</text>
-            <text class="gauge-text-lbl" x="50" y="70">Original</text>
+            <text class="gauge-text-lbl" x="50" y="70">{{ t('detail.original') }}</text>
           </svg>
         </div>
 
@@ -302,7 +306,7 @@ const getScoreClass = (val: number) => {
             <span class="ai-spark" style="display: flex; align-items: center; justify-content: center;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; color: #7c3aed;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
             </span>
-            <span>Analyse IA</span>
+            <span>{{ t('detail.aiAnalysis') }}</span>
           </div>
           <p class="explanation-text">
             {{ explanation }}
@@ -314,15 +318,15 @@ const getScoreClass = (val: number) => {
       <div class="logo-analysis-section mt-25" v-if="logoAnalysis">
         <h4 class="section-sub-title" style="display: inline-flex; align-items: center; gap: 8px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #0A3A6A; vertical-align: middle;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-          Analyse visuelle du logo par l'IA :
+          {{ t('orig.logoAiTitle') }}
         </h4>
         <div class="logo-analysis-box" :class="logoAnalysis.hasVisualConflict ? 'conflict-warning' : 'conflict-ok'">
           <div class="logo-analysis-meta">
             <span class="logo-analysis-status-badge" :style="{ backgroundColor: logoAnalysis.hasVisualConflict ? '#fee2e2' : '#ecfdf5', color: logoAnalysis.hasVisualConflict ? '#dc2626' : '#10b981' }">
-              {{ logoAnalysis.hasVisualConflict ? 'Risque de ressemblance' : 'Logo visuellement unique' }}
+              {{ logoAnalysis.hasVisualConflict ? t('orig.logoRisk') : t('orig.logoUnique') }}
             </span>
             <span v-if="logoAnalysis.visualScorePenalty > 0" class="logo-penalty-badge">
-              Pénalité: -{{ logoAnalysis.visualScorePenalty }}%
+              {{ t('orig.penalty', { pct: logoAnalysis.visualScorePenalty }) }}
             </span>
           </div>
           <p class="logo-analysis-desc">{{ logoAnalysis.conflictDetails }}</p>
@@ -333,7 +337,7 @@ const getScoreClass = (val: number) => {
       <div class="suggestions-section mt-25" v-if="suggestions.length > 0 && (score < 50 || showManualSuggestions)">
         <h4 class="section-sub-title" style="display: inline-flex; align-items: center; gap: 8px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: #ea580c; vertical-align: middle;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
-          Noms alternatifs recommandés par l'IA (taux > 50%) :
+          {{ t('orig.suggestionsTitle') }}
         </h4>
         <div class="suggestions-list">
           <button 
@@ -342,7 +346,7 @@ const getScoreClass = (val: number) => {
             :key="s.name" 
             class="suggestion-pill"
             @click="emit('select', s.name)"
-            :title="`Cliquez pour utiliser ce nom (Originalité : ${s.score}%)`"
+            :title="t('orig.suggestionTooltip', { score: s.score })"
           >
             <span class="suggestion-name">{{ s.name }}</span>
             <span class="suggestion-score-badge" :style="{ backgroundColor: getScoreColor(s.score) }">
@@ -350,22 +354,22 @@ const getScoreClass = (val: number) => {
             </span>
           </button>
         </div>
-        <p class="suggestion-tip">Cliquez sur un nom ci-dessus pour remplacer automatiquement le nom de votre marque.</p>
+        <p class="suggestion-tip">{{ t('orig.suggestionTip') }}</p>
       </div>
 
       <!-- Similar matches list -->
       <div class="similar-matches-section mt-25" v-if="matches.length > 0">
-        <h4 class="section-sub-title">Marques similaires ou proches détectées :</h4>
+        <h4 class="section-sub-title">{{ t('orig.similarTitle') }}</h4>
         
         <div class="matches-table-wrapper">
           <table class="matches-table">
             <thead>
               <tr>
-                <th>Marque</th>
-                <th>Déposant</th>
-                <th>Pays</th>
-                <th>Statut</th>
-                <th class="text-right">Similarité</th>
+                <th>{{ t('detail.colMark') }}</th>
+                <th>{{ t('detail.colOwner') }}</th>
+                <th>{{ t('detail.colCountry') }}</th>
+                <th>{{ t('admin.colStatus') }}</th>
+                <th class="text-right">{{ t('detail.colSimilarity') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -373,8 +377,8 @@ const getScoreClass = (val: number) => {
                 <td class="match-name-cell">
                   <strong>{{ match.name }}</strong>
                   <span class="match-flags">
-                    <span v-if="match.details.exact" class="flag-badge badge-exact">Exact</span>
-                    <span v-if="match.details.phonetic" class="flag-badge badge-phonetic">Phonétique</span>
+                    <span v-if="match.details.exact" class="flag-badge badge-exact">{{ t('detail.flagExact') }}</span>
+                    <span v-if="match.details.phonetic" class="flag-badge badge-phonetic">{{ t('detail.flagPhonetic') }}</span>
                   </span>
                 </td>
                 <td class="text-truncate" style="max-width: 150px;">{{ match.owner }}</td>
@@ -382,8 +386,8 @@ const getScoreClass = (val: number) => {
                   <span class="country-badge">{{ match.country }}</span>
                 </td>
                 <td>
-                  <span class="status-badge" :class="match.status.toLowerCase()">
-                    {{ match.status }}
+                  <span class="status-badge" :class="[match.status.toLowerCase(), { location: match.isLocation }]">
+                    {{ translateStatus(match.status) }}
                   </span>
                 </td>
                 <td class="text-right">
@@ -406,9 +410,9 @@ const getScoreClass = (val: number) => {
         </div>
       </div>
 
-      <div class="no-matches-success mt-20" style="display: flex; align-items: center; gap: 10px;">
+      <div v-else class="no-matches-success mt-20" style="display: flex; align-items: center; gap: 10px;">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px; color: #16a34a; flex-shrink: 0; vertical-align: middle;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-        <span>Fantastique ! Aucune marque similaire n'a été détectée. Votre nom de marque semble unique et prêt à être déposé en toute sécurité.</span>
+        <span>{{ t('orig.noMatches') }}</span>
       </div>
 
     </div>
@@ -953,6 +957,11 @@ const getScoreClass = (val: number) => {
 .status-badge.rejeté {
   background-color: #fef2f2;
   color: #dc2626;
+}
+
+.status-badge.location {
+  background-color: #eef2ff;
+  color: #4338ca;
 }
 
 .similarity-bar-wrapper {

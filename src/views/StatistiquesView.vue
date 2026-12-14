@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useApplicationStore } from '../stores/applicationStore'
+import { usePortalI18n } from '../composables/usePortalI18n'
 import { Bar, Line, Doughnut } from 'vue-chartjs'
 import {
   Chart as ChartJS,
@@ -30,20 +31,20 @@ ChartJS.register(
 )
 
 const store = useApplicationStore()
+const { lang, t, translateStatus, translateType, formatDateLocale } = usePortalI18n()
 
 onMounted(() => {
   store.fetchDossiers()
 })
 
-const activeTab = ref('Mon Portefeuille')
-const tabs = ['Mon Portefeuille', 'Statistiques Nationales', 'Délais & Indicateurs']
+const activeTab = ref<'portfolio' | 'national' | 'delays'>('portfolio')
+const tabs = computed(() => [
+  { key: 'portfolio' as const, label: t('stats.tabPortfolio') },
+  { key: 'national' as const, label: t('stats.tabNational') },
+  { key: 'delays' as const, label: t('stats.tabDelays') },
+])
 
-const formatDate = (dateStr?: string) => {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  if (isNaN(date.getTime())) return dateStr
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
-}
+const formatDate = (dateStr?: string) => formatDateLocale(dateStr)
 
 const getStatusClass = (status: string) => {
   const s = status.toLowerCase()
@@ -54,10 +55,10 @@ const getStatusClass = (status: string) => {
 }
 
 const dossiersParType = computed(() => ({
-  labels: ['Brevets', 'Marques', 'Noms Commerciaux'],
+  labels: [t('dossiers.filterPatents'), t('dossiers.filterBrands'), t('dossiers.filterNames')],
   datasets: [
     {
-      label: 'Mes Dossiers par type',
+      label: t('stats.datasetByType'),
       backgroundColor: ['#F26122', '#0088CC', '#0A3A6A'],
       borderRadius: 8,
       data: [
@@ -73,20 +74,10 @@ const depotEvolution = computed(() => {
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
-  const monthsList = [
-    'Jan',
-    'Fév',
-    'Mar',
-    'Avr',
-    'Mai',
-    'Juin',
-    'Juil',
-    'Août',
-    'Sept',
-    'Oct',
-    'Nov',
-    'Déc',
-  ]
+  const monthsList =
+    lang.value === 'en'
+      ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      : ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc']
   const labels = monthsList.slice(0, currentMonth + 1)
   const data = labels.map(
     (_, idx) =>
@@ -100,7 +91,7 @@ const depotEvolution = computed(() => {
     labels,
     datasets: [
       {
-        label: 'Mes dépôts (mensuels)',
+        label: t('stats.datasetMonthly'),
         borderColor: '#0088CC',
         backgroundColor: 'rgba(0, 136, 204, 0.15)',
         data,
@@ -115,7 +106,7 @@ const nationalEvolution = computed(() => ({
   labels: ['2018', '2019', '2020', '2021', '2022', '2023', '2024'],
   datasets: [
     {
-      label: 'Marques (Dépôts globaux)',
+      label: t('stats.datasetNationalBrands'),
       borderColor: '#0088CC',
       backgroundColor: 'rgba(0, 136, 204, 0.05)',
       data: [2540, 2720, 2110, 2950, 3120, 3480, 3850],
@@ -124,7 +115,7 @@ const nationalEvolution = computed(() => ({
       yAxisID: 'y',
     },
     {
-      label: 'Brevets (Dépôts globaux)',
+      label: t('stats.datasetNationalPatents'),
       borderColor: '#F26122',
       backgroundColor: 'rgba(242, 97, 34, 0.05)',
       data: [85, 92, 78, 95, 110, 124, 145],
@@ -137,11 +128,11 @@ const nationalEvolution = computed(() => ({
 
 const nationalSectors = computed(() => ({
   labels: [
-    'Agroalimentaire (35%)',
-    'Services & Commerce (25%)',
-    'Santé & Cosmétiques (15%)',
-    'Technologies (15%)',
-    'Autres (10%)',
+    t('stats.sectorFood'),
+    t('stats.sectorServices'),
+    t('stats.sectorHealth'),
+    t('stats.sectorTech'),
+    t('stats.sectorOther'),
   ],
   datasets: [
     {
@@ -161,7 +152,7 @@ const chartOptions = {
   },
 }
 
-const nationalChartOptions = {
+const nationalChartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
@@ -175,7 +166,7 @@ const nationalChartOptions = {
       grid: { color: '#f1f5f9' },
       title: {
         display: true,
-        text: 'Volume Marques',
+        text: t('stats.axisBrands'),
         font: { family: "'Outfit', sans-serif", weight: '700' },
       },
     },
@@ -186,109 +177,123 @@ const nationalChartOptions = {
       grid: { drawOnChartArea: false },
       title: {
         display: true,
-        text: 'Volume Brevets',
+        text: t('stats.axisPatents'),
         font: { family: "'Outfit', sans-serif", weight: '700' },
       },
     },
   },
-}
+}))
 
 // Delay procedures data
-const delayProcedures = [
+const delayProcedures = computed(() => [
   {
     icon: 'shop',
-    title: 'Nom Commercial',
-    subtitle: 'Vérification & enregistrement national rapide',
-    duration: '2 à 3 Jours',
+    title: t('stats.procNameTitle'),
+    subtitle: t('stats.procNameSub'),
+    duration: t('stats.procNameDur'),
     color: 'green',
     progress: 100,
-    steps: ['Dépôt du formulaire', 'Vérification disponibilité', 'Délivrance du titre'],
-    detail: 'Procédure simplifiée et rapide. Donne une protection territoriale au niveau national.',
+    steps:
+      lang.value === 'en'
+        ? ['Form submission', 'Availability check', 'Title issuance']
+        : ['Dépôt du formulaire', 'Vérification disponibilité', 'Délivrance du titre'],
+    detail: t('stats.procNameDetail'),
   },
   {
     icon: 'art',
-    title: 'Dessins & Modèles Industriels',
-    subtitle: 'Examen de forme, publication & certificat',
-    duration: '3 à 5 Mois',
+    title: t('stats.procArtTitle'),
+    subtitle: t('stats.procArtSub'),
+    duration: t('stats.procArtDur'),
     color: 'teal',
     progress: 75,
-    steps: ['Dépôt & examen de forme', 'Publication au BOPI', 'Délivrance du certificat'],
-    detail:
-      'Protection esthétique de vos créations pour une durée initiale de 5 ans, renouvelable.',
+    steps:
+      lang.value === 'en'
+        ? ['Filing & formal review', 'BOPI publication', 'Certificate issuance']
+        : ['Dépôt & examen de forme', 'Publication au BOPI', 'Délivrance du certificat'],
+    detail: t('stats.procArtDetail'),
   },
   {
     icon: 'trademark',
-    title: 'Marque de Fabrique / Service',
-    subtitle: 'Examen de fond, opposition & enregistrement',
-    duration: '8 à 12 Mois',
+    title: t('stats.procTmTitle'),
+    subtitle: t('stats.procTmSub'),
+    duration: t('stats.procTmDur'),
     color: 'blue',
     progress: 45,
-    steps: [
-      'Examen de forme',
-      'Publication GOPI (2 mois)',
-      'Examen de fond',
-      'Enregistrement final',
-    ],
-    detail: "Délai incluant la période d'opposition de 2 mois. Validité de 10 ans, renouvelable.",
+    steps:
+      lang.value === 'en'
+        ? ['Formal review', 'GOPI publication (2 mos.)', 'Substantive review', 'Final registration']
+        : [
+            'Examen de forme',
+            'Publication GOPI (2 mois)',
+            'Examen de fond',
+            'Enregistrement final',
+          ],
+    detail: t('stats.procTmDetail'),
   },
   {
     icon: 'patent',
-    title: "Brevet d'Invention",
-    subtitle: 'Examen technique & rapport de brevetabilité',
-    duration: '18 à 24 Mois',
+    title: t('stats.procPatTitle'),
+    subtitle: t('stats.procPatSub'),
+    duration: t('stats.procPatDur'),
     color: 'orange',
     progress: 20,
-    steps: [
-      'Dépôt & examen préliminaire',
-      "Rapport d'état technique",
-      'Examen de brevetabilité',
-      'Délivrance du brevet',
-    ],
-    detail:
-      'Procédure la plus longue, exigeant une analyse technique approfondie. Durée de protection : 20 ans.',
+    steps:
+      lang.value === 'en'
+        ? [
+            'Filing & preliminary review',
+            'Technical search report',
+            'Patentability examination',
+            'Patent grant',
+          ]
+        : [
+            'Dépôt & examen préliminaire',
+            "Rapport d'état technique",
+            'Examen de brevetabilité',
+            'Délivrance du brevet',
+          ],
+    detail: t('stats.procPatDetail'),
   },
-]
+])
 
-const tips = [
+const tips = computed(() => [
   {
     num: '1',
     icon: 'search',
-    title: 'Recherche de similitudes approfondie',
-    desc: "Effectuez systématiquement des recherches d'antériorité phonétiques et visuelles (via notre outil d'originalité IA) pour éviter les rejets d'office.",
+    title: t('stats.tip1Title'),
+    desc: t('stats.tip1Desc'),
     color: 'blue',
   },
   {
     num: '2',
     icon: 'spark',
-    title: 'Vérifiez la distinctivité',
-    desc: 'Le titre proposé ne doit pas être générique ou purement descriptif (ex. "Sweet" pour du sucre sera refusé car non-distinctif).',
+    title: t('stats.tip2Title'),
+    desc: t('stats.tip2Desc'),
     color: 'teal',
   },
   {
     num: '3',
     icon: 'folder',
-    title: 'Dépôt dans les bonnes classes de Nice',
-    desc: 'Ciblez les classes qui correspondent à votre activité réelle. Un mauvais ciblage restreint votre protection ou peut invalider le dépôt.',
+    title: t('stats.tip3Title'),
+    desc: t('stats.tip3Desc'),
     color: 'orange',
   },
   {
     num: '4',
     icon: 'checklist',
-    title: 'Respect des pièces administratives',
-    desc: "Fournissez des visuels de logo nets en format numérique, des statuts à jour pour les personnes morales et les taxes d'enregistrement acquittées.",
+    title: t('stats.tip4Title'),
+    desc: t('stats.tip4Desc'),
     color: 'green',
   },
-]
+])
 </script>
 
 <template>
   <div class="statistiques-view fade-in">
     <!-- Header -->
     <div class="header-section mb-40">
-      <h1 class="page-title text-blue">Statistiques & Analyses</h1>
+      <h1 class="page-title text-blue">{{ t('stats.title') }}</h1>
       <p class="text-light-grey">
-        Consultez l'état de vos dépôts ou étudiez l'activité globale de la propriété industrielle à
-        Madagascar.
+        {{ t('stats.subtitle') }}
       </p>
     </div>
 
@@ -296,39 +301,36 @@ const tips = [
     <div class="sub-nav-container mb-40">
       <button
         v-for="tab in tabs"
-        :key="tab"
-        :class="['tab-btn', { active: activeTab === tab }]"
-        @click="activeTab = tab"
+        :key="tab.key"
+        :class="['tab-btn', { active: activeTab === tab.key }]"
+        @click="activeTab = tab.key"
       >
-        {{ tab }}
+        {{ tab.label }}
       </button>
     </div>
 
     <!-- ── Tab 1: Mon Portefeuille ── -->
-    <div v-if="activeTab === 'Mon Portefeuille'" class="fade-in">
+    <div v-if="activeTab === 'portfolio'" class="fade-in">
       <div class="stats-grid mb-40">
         <div class="stat-card">
           <div
             class="stat-icon-wrapper blue"
-            style="display: flex; align-items: center; justify-content: center; color: #0284c7"
+            style="display: flex; align-items: center; justify-content: center; color: #0a3a6a"
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
               style="width: 24px; height: 24px"
             >
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
+              <path d="M4 6h16M4 10h16M4 14h10"/>
+              <rect x="4" y="3" width="16" height="18" rx="2"/>
             </svg>
           </div>
-          <h3 class="stat-title">Total des dépôts</h3>
+          <h3 class="stat-title">{{ t('stats.totalFilings') }}</h3>
           <p class="stat-value text-blue">{{ store.dossiers.length }}</p>
         </div>
         <div class="stat-card">
@@ -340,16 +342,16 @@ const tips = [
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.5"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
               style="width: 24px; height: 24px"
             >
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
             </svg>
           </div>
-          <h3 class="stat-title">Dossiers approuvés</h3>
+          <h3 class="stat-title">{{ t('stats.approved') }}</h3>
           <p class="stat-value text-green">
             {{
               store.dossiers.filter((d) => d.status === 'Enregistré' || d.status === 'Publié')
@@ -360,22 +362,23 @@ const tips = [
         <div class="stat-card">
           <div
             class="stat-icon-wrapper red"
-            style="display: flex; align-items: center; justify-content: center; color: #ef4444"
+            style="display: flex; align-items: center; justify-content: center; color: #dc2626"
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.5"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
               style="width: 24px; height: 24px"
             >
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="15" y1="9" x2="9" y2="15"/>
+              <line x1="9" y1="9" x2="15" y2="15"/>
             </svg>
           </div>
-          <h3 class="stat-title">Dossiers rejetés</h3>
+          <h3 class="stat-title">{{ t('stats.rejected') }}</h3>
           <p class="stat-value text-red">
             {{ store.dossiers.filter((d) => d.status === 'Rejeté').length }}
           </p>
@@ -383,22 +386,22 @@ const tips = [
         <div class="stat-card">
           <div
             class="stat-icon-wrapper orange"
-            style="display: flex; align-items: center; justify-content: center; color: #ea580c"
+            style="display: flex; align-items: center; justify-content: center; color: #f26122"
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="1.8"
               stroke-linecap="round"
               stroke-linejoin="round"
               style="width: 24px; height: 24px"
             >
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
             </svg>
           </div>
-          <h3 class="stat-title">En cours d'examen</h3>
+          <h3 class="stat-title">{{ t('stats.inReview') }}</h3>
           <p class="stat-value text-orange">
             {{
               store.dossiers.filter((d) => !['Enregistré', 'Publié', 'Rejeté'].includes(d.status))
@@ -410,48 +413,48 @@ const tips = [
 
       <div class="charts-grid mb-40">
         <div class="chart-card">
-          <h3>Répartition par Type</h3>
+          <h3>{{ t('stats.byType') }}</h3>
           <div class="chart-wrapper"><Bar :data="dossiersParType" :options="chartOptions" /></div>
         </div>
         <div class="chart-card">
-          <h3>Évolution de mes dépôts</h3>
+          <h3>{{ t('stats.myEvolution') }}</h3>
           <div class="chart-wrapper"><Line :data="depotEvolution" :options="chartOptions" /></div>
         </div>
       </div>
 
       <div class="recent-filings-card">
         <div class="card-header-flex mb-20">
-          <h3>Activités Récentes</h3>
+          <h3>{{ t('stats.recentActivity') }}</h3>
           <router-link to="/portal/dossiers" class="see-all-link"
-            >Voir tous les dossiers →</router-link
+            >{{ t('stats.seeAllDossiers') }}</router-link
           >
         </div>
         <div class="table-responsive">
           <table class="filings-table">
             <thead>
               <tr>
-                <th>Nom / Titre</th>
-                <th>Type de Titre</th>
-                <th>Date de dépôt</th>
-                <th>Statut</th>
+                <th>{{ t('stats.colNameTitle') }}</th>
+                <th>{{ t('stats.colTitleType') }}</th>
+                <th>{{ t('stats.colFilingDate') }}</th>
+                <th>{{ t('stats.colStatus') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="dossier in store.dossiers.slice(0, 5)" :key="dossier.id">
                 <td class="font-semibold">{{ dossier.name }}</td>
                 <td>
-                  <span class="type-badge">{{ dossier.type }}</span>
+                  <span class="type-badge">{{ translateType(dossier.type) }}</span>
                 </td>
                 <td>{{ formatDate(dossier.created_at || dossier.date) }}</td>
                 <td>
                   <span class="status-badge" :class="getStatusClass(dossier.status)">{{
-                    dossier.status
+                    translateStatus(dossier.status)
                   }}</span>
                 </td>
               </tr>
               <tr v-if="store.dossiers.length === 0">
                 <td colspan="4" class="text-center py-20 text-light">
-                  Vous n'avez soumis aucun dossier pour le moment.
+                  {{ t('stats.noDossiersYet') }}
                 </td>
               </tr>
             </tbody>
@@ -461,35 +464,30 @@ const tips = [
     </div>
 
     <!-- ── Tab 2: Statistiques Nationales ── -->
-    <div v-if="activeTab === 'Statistiques Nationales'" class="fade-in">
+    <div v-if="activeTab === 'national'" class="fade-in">
       <div class="info-card p-30 mb-40">
-        <h2 class="text-blue mb-15">Activité Globale de la Propriété Industrielle à Madagascar</h2>
+        <h2 class="text-blue mb-15">{{ t('stats.natOverviewTitle') }}</h2>
         <p class="text-content">
-          Madagascar a enregistré une croissance constante des dépôts de marques de fabrique, de
-          commerce ou de service ces dernières années, stimulée par la relance de la production
-          locale et l'intégration du système de dépôt international (Protocole de Madrid). Les
-          secteurs liés à l'agroalimentaire et aux services continuent d'être les piliers du
-          développement des marques nationales.
+          {{ t('stats.natOverviewDesc') }}
         </p>
       </div>
       <div class="charts-grid mb-40">
         <div class="chart-card">
-          <h3>Évolution Historique des Dépôts Globaux (OMAPI)</h3>
+          <h3>{{ t('stats.natChart1Title') }}</h3>
           <div class="chart-wrapper">
             <Line :data="nationalEvolution" :options="nationalChartOptions" />
           </div>
           <p class="chart-footnote mt-15 text-light-grey">
-            Données représentatives de l'activité annuelle (dépôts directs nationaux et
-            internationaux).
+            {{ t('stats.natChart1Foot') }}
           </p>
         </div>
         <div class="chart-card">
-          <h3>Répartition Nationale par Secteurs Économiques</h3>
+          <h3>{{ t('stats.natChart2Title') }}</h3>
           <div class="chart-wrapper">
             <Doughnut :data="nationalSectors" :options="chartOptions" />
           </div>
           <p class="chart-footnote mt-15 text-light-grey">
-            Volume de marques protégées classées selon les classes de la Classification de Nice.
+            {{ t('stats.natChart2Foot') }}
           </p>
         </div>
       </div>
@@ -513,29 +511,24 @@ const tips = [
                 <path d="M2 12l10 5 10-5"></path>
               </svg>
             </div>
-            <h3 class="omapi-card-title">L'Office Malgache de la Propriété Industrielle (OMAPI)</h3>
+            <h3 class="omapi-card-title">{{ t('stats.omapiTitle') }}</h3>
           </div>
           <div class="omapi-card-body">
             <p class="omapi-description">
-              L'OMAPI, créé par le Décret n° 92-994 du 2 décembre 1992, est l'organisme national
-              chargé d'administrer le système de propriété industrielle à Madagascar. Placé sous la
-              tutelle technique du Ministère chargé de l'Industrie et la tutelle financière du
-              Ministère chargé des Finances, l'Office a pour mission principale de promouvoir
-              l'activité inventive et de protéger les droits de propriété intellectuelle sur le
-              territoire malgache.
+              {{ t('stats.omapiDesc') }}
             </p>
             <div class="omapi-stats-grid">
               <div class="omapi-stat-item">
                 <span class="omapi-stat-value">1992</span>
-                <span class="omapi-stat-label">Année de création</span>
+                <span class="omapi-stat-label">{{ t('stats.statYearCreated') }}</span>
               </div>
               <div class="omapi-stat-item">
                 <span class="omapi-stat-value">30+</span>
-                <span class="omapi-stat-label">Années d'expertise</span>
+                <span class="omapi-stat-label">{{ t('stats.statExpertise') }}</span>
               </div>
               <div class="omapi-stat-item">
                 <span class="omapi-stat-value">4</span>
-                <span class="omapi-stat-label">Types de titres gérés</span>
+                <span class="omapi-stat-label">{{ t('stats.statTitleTypes') }}</span>
               </div>
             </div>
           </div>
@@ -560,10 +553,9 @@ const tips = [
               <path d="M7 21v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2"></path>
             </svg>
           </div>
-          <h4 class="service-title">Marques</h4>
+          <h4 class="service-title">{{ t('stats.srvBrandsTitle') }}</h4>
           <p class="service-desc">
-            Enregistrement de marques de fabrique, de commerce ou de service avec protection pour
-            une durée de 10 ans renouvelable.
+            {{ t('stats.srvBrandsDesc') }}
           </p>
         </div>
         <div class="service-card">
@@ -584,10 +576,9 @@ const tips = [
               <line x1="10" y1="22" x2="14" y2="22"></line>
             </svg>
           </div>
-          <h4 class="service-title">Brevets d'Invention</h4>
+          <h4 class="service-title">{{ t('stats.srvPatentsTitle') }}</h4>
           <p class="service-desc">
-            Protection des inventions techniques pour une durée de 20 ans, nécessitant un examen de
-            brevetabilité approfondi.
+            {{ t('stats.srvPatentsDesc') }}
           </p>
         </div>
         <div class="service-card">
@@ -606,10 +597,9 @@ const tips = [
               ></path>
             </svg>
           </div>
-          <h4 class="service-title">Dessins & Modèles</h4>
+          <h4 class="service-title">{{ t('stats.srvModelsTitle') }}</h4>
           <p class="service-desc">
-            Protection de l'aspect esthétique et ornemental des produits pour une durée initiale de
-            5 ans renouvelable.
+            {{ t('stats.srvModelsDesc') }}
           </p>
         </div>
         <div class="service-card">
@@ -627,10 +617,9 @@ const tips = [
               <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
             </svg>
           </div>
-          <h4 class="service-title">Noms Commerciaux</h4>
+          <h4 class="service-title">{{ t('stats.srvNamesTitle') }}</h4>
           <p class="service-desc">
-            Enregistrement des dénominations commerciales pour identifier les établissements
-            commerciaux au niveau national.
+            {{ t('stats.srvNamesDesc') }}
           </p>
         </div>
       </div>
@@ -638,35 +627,31 @@ const tips = [
       <!-- International Cooperation Section -->
       <div class="international-section mb-40">
         <div class="section-header-international">
-          <h3 class="section-title-international">Coopération Internationale & Traités</h3>
+          <h3 class="section-title-international">{{ t('stats.intlTitle') }}</h3>
           <p class="section-subtitle-international">
-            Madagascar est partie à plusieurs conventions internationales en matière de propriété
-            industrielle
+            {{ t('stats.intlSub') }}
           </p>
         </div>
         <div class="treaties-grid">
           <div class="treaty-card">
             <div class="treaty-badge">Madrid</div>
-            <h5 class="treaty-name">Protocole de Madrid</h5>
+            <h5 class="treaty-name">{{ t('stats.madridTitle') }}</h5>
             <p class="treaty-desc">
-              Système international d'enregistrement des marques permettant une protection dans
-              plusieurs pays via une seule demande.
+              {{ t('stats.madridDesc') }}
             </p>
           </div>
           <div class="treaty-card">
             <div class="treaty-badge">Paris</div>
-            <h5 class="treaty-name">Convention de Paris</h5>
+            <h5 class="treaty-name">{{ t('stats.parisTitle') }}</h5>
             <p class="treaty-desc">
-              Convention internationale pour la protection de la propriété industrielle, établissant
-              le droit de priorité.
+              {{ t('stats.parisDesc') }}
             </p>
           </div>
           <div class="treaty-card">
             <div class="treaty-badge">PCT</div>
-            <h5 class="treaty-name">Traité de Coopération en matière de Brevets</h5>
+            <h5 class="treaty-name">{{ t('stats.pctTitle') }}</h5>
             <p class="treaty-desc">
-              Système international simplifiant le dépôt de demandes de brevet dans plusieurs pays
-              simultanément.
+              {{ t('stats.pctDesc') }}
             </p>
           </div>
         </div>
@@ -676,12 +661,11 @@ const tips = [
       <div class="legal-framework-section">
         <div class="legal-card">
           <div class="legal-card-header">
-            <h3 class="legal-card-title">Cadre Légal & Réglementaire</h3>
+            <h3 class="legal-card-title">{{ t('stats.legalTitle') }}</h3>
           </div>
           <div class="legal-card-body">
             <p class="legal-intro">
-              Le système de propriété industrielle à Madagascar repose sur un cadre juridique solide
-              établi par l'Ordonnance n° 89-019 du 31 juillet 1989 et ses textes d'application.
+              {{ t('stats.legalIntro') }}
             </p>
             <div class="legal-items">
               <div class="legal-item">
@@ -713,10 +697,9 @@ const tips = [
                   </svg>
                 </div>
                 <div class="legal-item-content">
-                  <h6 class="legal-item-title">Ordonnance n° 89-019</h6>
+                  <h6 class="legal-item-title">{{ t('stats.ordTitle') }}</h6>
                   <p class="legal-item-text">
-                    Institue le régime de protection de la propriété industrielle en République
-                    Démocratique de Madagascar.
+                    {{ t('stats.ordDesc') }}
                   </p>
                 </div>
               </div>
@@ -748,10 +731,9 @@ const tips = [
                   </svg>
                 </div>
                 <div class="legal-item-content">
-                  <h6 class="legal-item-title">Décret n° 92-993</h6>
+                  <h6 class="legal-item-title">{{ t('stats.dec1Title') }}</h6>
                   <p class="legal-item-text">
-                    Porte application de l'ordonnance n° 89-019 et définit les procédures
-                    d'enregistrement.
+                    {{ t('stats.dec1Desc') }}
                   </p>
                 </div>
               </div>
@@ -785,9 +767,9 @@ const tips = [
                   </svg>
                 </div>
                 <div class="legal-item-content">
-                  <h6 class="legal-item-title">Décret n° 92-994</h6>
+                  <h6 class="legal-item-title">{{ t('stats.dec2Title') }}</h6>
                   <p class="legal-item-text">
-                    Crée et organise l'Office Malgache de la Propriété Industrielle (OMAPI).
+                    {{ t('stats.dec2Desc') }}
                   </p>
                 </div>
               </div>
@@ -798,7 +780,7 @@ const tips = [
     </div>
 
     <!-- ── Tab 3: Délais & Indicateurs ── -->
-    <div v-if="activeTab === 'Délais & Indicateurs'" class="fade-in">
+    <div v-if="activeTab === 'delays'" class="fade-in">
       <!-- Section header -->
       <div class="section-header mb-40">
         <div class="section-header-content">
@@ -815,29 +797,27 @@ const tips = [
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            Délais & Processus d'Enregistrement
+            {{ t('stats.delaysTitle') }}
           </h2>
           <p class="text-content">
-            Voici les jalons temporels officiels observés par l'OMAPI, de la soumission à la
-            délivrance du titre définitif. Ces délais vous aident à planifier le lancement de vos
-            activités commerciales ou la divulgation de vos inventions.
+            {{ t('stats.delaysDesc') }}
           </p>
         </div>
         <!-- Summary KPI strip -->
         <div class="kpi-strip">
           <div class="kpi-item green">
-            <span class="kpi-label">Le plus rapide</span>
-            <span class="kpi-value">2–3 jours</span>
+            <span class="kpi-label">{{ t('stats.fastest') }}</span>
+            <span class="kpi-value">{{ t('stats.fastestVal') }}</span>
           </div>
           <div class="kpi-divider"></div>
           <div class="kpi-item blue">
-            <span class="kpi-label">Délai typique</span>
-            <span class="kpi-value">8–12 mois</span>
+            <span class="kpi-label">{{ t('stats.typical') }}</span>
+            <span class="kpi-value">{{ t('stats.typicalVal') }}</span>
           </div>
           <div class="kpi-divider"></div>
           <div class="kpi-item orange">
-            <span class="kpi-label">Le plus long</span>
-            <span class="kpi-value">18–24 mois</span>
+            <span class="kpi-label">{{ t('stats.longest') }}</span>
+            <span class="kpi-value">{{ t('stats.longestVal') }}</span>
           </div>
         </div>
       </div>
@@ -859,9 +839,9 @@ const tips = [
               <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
             </svg>
           </div>
-          <h4 class="process-title">Nom Commercial</h4>
-          <p class="process-duration">2–3 jours</p>
-          <p class="process-desc">Enregistrement rapide avec vérification de disponibilité</p>
+          <h4 class="process-title">{{ t('stats.procNameTitle') }}</h4>
+          <p class="process-duration">{{ t('stats.procNameDur') }}</p>
+          <p class="process-desc">{{ t('stats.procNameDesc') }}</p>
         </div>
         <div class="process-overview-card">
           <div class="process-icon-wrapper teal">
@@ -882,9 +862,9 @@ const tips = [
               <circle cx="16" cy="7" r="1"></circle>
             </svg>
           </div>
-          <h4 class="process-title">Dessins & Modèles</h4>
-          <p class="process-duration">3–5 mois</p>
-          <p class="process-desc">Examen de forme, publication et délivrance du certificat</p>
+          <h4 class="process-title">{{ t('stats.procArtShort') }}</h4>
+          <p class="process-duration">{{ t('stats.procArtDur') }}</p>
+          <p class="process-desc">{{ t('stats.procArtDesc') }}</p>
         </div>
         <div class="process-overview-card">
           <div class="process-icon-wrapper blue">
@@ -902,9 +882,9 @@ const tips = [
               <path d="M7 21v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2"></path>
             </svg>
           </div>
-          <h4 class="process-title">Marque</h4>
-          <p class="process-duration">8–12 mois</p>
-          <p class="process-desc">Examen de fond, période d'opposition et enregistrement</p>
+          <h4 class="process-title">{{ t('stats.procTmShort') }}</h4>
+          <p class="process-duration">{{ t('stats.procTmDur') }}</p>
+          <p class="process-desc">{{ t('stats.procTmDesc') }}</p>
         </div>
         <div class="process-overview-card">
           <div class="process-icon-wrapper orange">
@@ -924,60 +904,57 @@ const tips = [
               <line x1="10" y1="22" x2="14" y2="22"></line>
             </svg>
           </div>
-          <h4 class="process-title">Brevet</h4>
-          <p class="process-duration">18–24 mois</p>
-          <p class="process-desc">Examen technique approfondi et rapport de brevetabilité</p>
+          <h4 class="process-title">{{ t('stats.procPatShort') }}</h4>
+          <p class="process-duration">{{ t('stats.procPatDur') }}</p>
+          <p class="process-desc">{{ t('stats.procPatDesc') }}</p>
         </div>
       </div>
 
       <!-- Detailed Process Timeline -->
       <div class="timeline-section mb-40">
         <div class="timeline-header">
-          <h3 class="timeline-title">Chronologie du Processus d'Enregistrement</h3>
-          <p class="timeline-subtitle">Étapes clés du dépôt à la délivrance du titre</p>
+          <h3 class="timeline-title">{{ t('stats.timelineTitle') }}</h3>
+          <p class="timeline-subtitle">{{ t('stats.timelineSub') }}</p>
         </div>
         <div class="timeline-container">
           <div class="timeline-item">
             <div class="timeline-marker green"></div>
             <div class="timeline-content">
-              <h5 class="timeline-step">Étape 1: Dépôt de la Demande</h5>
+              <h5 class="timeline-step">{{ t('stats.tl1Title') }}</h5>
               <p class="timeline-desc">
-                Soumission du dossier complet avec paiement des taxes de dépôt. Vérification
-                formelle des pièces.
+                {{ t('stats.tl1Desc') }}
               </p>
-              <span class="timeline-time">1–2 semaines</span>
+              <span class="timeline-time">{{ t('stats.tl1Time') }}</span>
             </div>
           </div>
           <div class="timeline-item">
             <div class="timeline-marker blue"></div>
             <div class="timeline-content">
-              <h5 class="timeline-step">Étape 2: Examen de Fond</h5>
+              <h5 class="timeline-step">{{ t('stats.tl2Title') }}</h5>
               <p class="timeline-desc">
-                Analyse de la conformité avec les exigences légales et recherche d'antériorités.
+                {{ t('stats.tl2Desc') }}
               </p>
-              <span class="timeline-time">3–6 mois</span>
+              <span class="timeline-time">{{ t('stats.tl2Time') }}</span>
             </div>
           </div>
           <div class="timeline-item">
             <div class="timeline-marker orange"></div>
             <div class="timeline-content">
-              <h5 class="timeline-step">Étape 3: Publication & Opposition</h5>
+              <h5 class="timeline-step">{{ t('stats.tl3Title') }}</h5>
               <p class="timeline-desc">
-                Publication au Bulletin Officiel de la Propriété Industrielle (BOPI). Période
-                d'opposition de 3 mois.
+                {{ t('stats.tl3Desc') }}
               </p>
-              <span class="timeline-time">3 mois</span>
+              <span class="timeline-time">{{ t('stats.tl3Time') }}</span>
             </div>
           </div>
           <div class="timeline-item">
             <div class="timeline-marker teal"></div>
             <div class="timeline-content">
-              <h5 class="timeline-step">Étape 4: Délivrance du Titre</h5>
+              <h5 class="timeline-step">{{ t('stats.tl4Title') }}</h5>
               <p class="timeline-desc">
-                Enregistrement final et délivrance du certificat de protection. Publication de la
-                décision.
+                {{ t('stats.tl4Desc') }}
               </p>
-              <span class="timeline-time">1–2 mois</span>
+              <span class="timeline-time">{{ t('stats.tl4Time') }}</span>
             </div>
           </div>
         </div>
@@ -1072,8 +1049,8 @@ const tips = [
             ></div>
           </div>
           <div class="progress-labels">
-            <span>Dépôt</span>
-            <span>Titre délivré</span>
+            <span>{{ t('stats.progStart') }}</span>
+            <span>{{ t('stats.progEnd') }}</span>
           </div>
 
           <!-- Steps -->
@@ -1138,11 +1115,10 @@ const tips = [
               <line x1="9" y1="18" x2="15" y2="18"></line>
               <line x1="10" y1="22" x2="14" y2="22"></line>
             </svg>
-            Conseils pour Optimiser votre Taux d'Approbation
+            {{ t('stats.tipsTitle') }}
           </h3>
           <p class="text-light-grey">
-            Suivez ces recommandations pour maximiser vos chances de succès lors de
-            l'enregistrement.
+            {{ t('stats.tipsSub') }}
           </p>
         </div>
         <div class="tips-cards-grid">
@@ -1232,13 +1208,13 @@ const tips = [
   color: #64748b;
 }
 .text-blue {
-  color: var(--primary-blue);
+  color: #0a3a6a;
 }
 .text-green {
-  color: #10b981;
+  color: #16a34a;
 }
 .text-red {
-  color: #ef4444;
+  color: #dc2626;
 }
 .text-orange {
   color: #f26122;
@@ -1321,9 +1297,9 @@ const tips = [
 .stat-card {
   background: var(--white);
   padding: 28px 20px;
-  border-radius: 18px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
-  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 2px 12px rgba(10, 58, 106, 0.06);
+  border: 1px solid #e8edf4;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -1334,12 +1310,12 @@ const tips = [
 }
 .stat-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 10px 28px rgba(10, 58, 106, 0.1);
 }
 .stat-icon-wrapper {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1350,10 +1326,10 @@ const tips = [
   background: rgba(10, 58, 106, 0.08);
 }
 .stat-icon-wrapper.green {
-  background: rgba(16, 185, 129, 0.08);
+  background: rgba(22, 163, 74, 0.08);
 }
 .stat-icon-wrapper.red {
-  background: rgba(239, 68, 68, 0.08);
+  background: rgba(220, 38, 38, 0.08);
 }
 .stat-icon-wrapper.orange {
   background: rgba(242, 97, 34, 0.08);

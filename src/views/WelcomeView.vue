@@ -2,10 +2,24 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth, useSessionTimeout } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
+import LanguageSwitcher from '../components/ui/LanguageSwitcher.vue'
 
 const { currentUser, logout } = useAuth()
 const { startListening, stopListening } = useSessionTimeout()
+const { t } = usePortalI18n()
 const router = useRouter()
+
+const showLogoutModal = ref(false)
+
+const confirmLogout = () => {
+  showLogoutModal.value = false
+  logout()
+}
+
+const cancelLogout = () => {
+  showLogoutModal.value = false
+}
 
 onMounted(() => startListening())
 onUnmounted(() => stopListening())
@@ -19,53 +33,53 @@ const initials = computed(() => {
   return name.substring(0, 2).toUpperCase()
 })
 
-const steps = [
+const steps = computed(() => [
   {
     num: 1,
     icon: 'search',
-    title: "Recherche d'Antériorité",
-    subtitle: "Étape préliminaire obligatoire",
+    title: t('welcome.step1Title'),
+    subtitle: t('welcome.step1Sub'),
     accent: '#0088CC',
-    desc: "Avant d'entamer les démarches de dépôt, il est crucial de s'assurer que le signe choisi n'a pas déjà été enregistré par un tiers à Madagascar pour des produits ou services similaires. Cela évite les litiges ultérieurs et les risques de rejet par l'OMAPI.",
-    tip: "Une taxe de 30 000 Ar est applicable pour les demandes de recherche d'antériorité officielles effectuées par l'OMAPI."
+    desc: t('welcome.step1Desc'),
+    tip: t('welcome.step1Tip')
   },
   {
     num: 2,
     icon: 'file-text',
-    title: "Préparation du Dossier",
-    subtitle: "Renseignement des formulaires",
+    title: t('welcome.step2Title'),
+    subtitle: t('welcome.step2Sub'),
     accent: '#F26122',
-    desc: "Renseignez les détails du déposant (nom, adresse, nationalité, téléphone) ainsi que les caractéristiques de la marque : type de marque (verbale, figurative, complexe), couleurs revendiquées, et téléchargez une reproduction haute définition de votre logo.",
-    tip: "Toutes les informations doivent être saisies avec précision pour éviter les notifications de régularisation fastidieuses."
+    desc: t('welcome.step2Desc'),
+    tip: t('welcome.step2Tip')
   },
   {
     num: 3,
     icon: 'tag',
-    title: "Classification de Nice",
-    subtitle: "Catégorisation des produits/services",
+    title: t('welcome.step3Title'),
+    subtitle: t('welcome.step3Sub'),
     accent: '#7c3aed',
-    desc: "Les marques sont enregistrées pour des catégories précises de produits ou de services selon la Classification internationale de Nice (45 classes). Vous devez identifier et sélectionner les classes correspondant exactement à vos activités.",
-    tip: "La taxe de dépôt initiale couvre jusqu'à 3 classes de la Classification de Nice. Une taxe de 20 000 Ar est due par classe supplémentaire."
+    desc: t('welcome.step3Desc'),
+    tip: t('welcome.step3Tip')
   },
   {
     num: 4,
     icon: 'credit-card',
-    title: "Règlement des Taxes",
-    subtitle: "Validation financière du dépôt",
+    title: t('welcome.step4Title'),
+    subtitle: t('welcome.step4Sub'),
     accent: '#059669',
-    desc: "Le dépôt est conditionné au paiement des taxes d'enregistrement prescrites. La taxe standard de dépôt national pour trois classes est de 180 000 Ariary. Les taxes doivent être acquittées pour que la demande soit déclarée recevable.",
-    tip: "Les taxes doivent être payées en Ariary malgache. Leur paiement est obligatoire pour la recevabilité de la demande d'enregistrement."
+    desc: t('welcome.step4Desc'),
+    tip: t('welcome.step4Tip')
   },
   {
     num: 5,
     icon: 'award',
-    title: "Examen & Enregistrement",
-    subtitle: "Validation officielle et publication",
+    title: t('welcome.step5Title'),
+    subtitle: t('welcome.step5Sub'),
     accent: '#0A3A6A',
-    desc: "Une fois soumis, votre dossier fait l'objet d'un examen de forme et de fond par les examinateurs de l'OMAPI. En l'absence de motif de rejet ou d'opposition par des tiers après publication dans la Gazette Officielle de la Propriété Industrielle (GOPI), la marque est définitivement enregistrée.",
-    tip: "L'enregistrement confère une protection exclusive pour 10 ans, renouvelable indéfiniment par périodes successives de même durée."
+    desc: t('welcome.step5Desc'),
+    tip: t('welcome.step5Tip')
   }
-]
+])
 
 const goToDashboard = () => router.push({ name: 'dashboard' })
 const goToDepot = () => router.push({ name: 'depot' })
@@ -81,18 +95,19 @@ const goToParametres = () => router.push({ name: 'parametres' })
       <div class="w-topbar-left">
         <div class="w-brand">
           <span class="w-brand-name">OMAPI</span>
-          <span class="w-brand-sub">Portail</span>
+          <span class="w-brand-sub">{{ t('layout.portalSub') }}</span>
         </div>
-        <span class="w-official-badge">Espace Usager Officiel</span>
+        <span class="w-official-badge">{{ t('welcome.officialSpace') }}</span>
       </div>
       <div class="w-topbar-right">
+        <LanguageSwitcher compact />
         <div class="w-user-chip">
           <div class="w-avatar">{{ initials }}</div>
-          <span class="w-user-name">{{ currentUser?.name || 'Utilisateur' }}</span>
+          <span class="w-user-name">{{ currentUser?.name || t('common.user') }}</span>
         </div>
-        <button class="w-logout-btn" @click="logout" style="display: flex; align-items: center; gap: 6px;">
+        <button class="w-logout-btn" @click="showLogoutModal = true" style="display: flex; align-items: center; gap: 6px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-          Déconnexion
+          {{ t('layout.logout') }}
         </button>
       </div>
     </header>
@@ -111,30 +126,30 @@ const goToParametres = () => router.push({ name: 'parametres' })
           <div class="w-hero-text">
             <span class="w-hero-eyebrow" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-              Madagascar — Propriété Industrielle
+              {{ t('welcome.eyebrow') }}
             </span>
             <h1 class="w-hero-title">
-              Bienvenue, <span class="w-hero-name">{{ currentUser?.name?.split(' ')[0] || 'Visiteur' }}</span> !
+              {{ t('welcome.hello') }} <span class="w-hero-name">{{ currentUser?.name?.split(' ')[0] || t('common.visitor') }}</span> !
             </h1>
             <p class="w-hero-desc">
-              Votre guichet numérique unique pour la protection, la gestion et le suivi de vos marques, brevets, dessins et modèles industriels à Madagascar.
+              {{ t('welcome.heroDesc') }}
             </p>
             <div class="w-hero-ctas">
               <button class="w-cta-primary" @click="goToDashboard">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; margin-right: 8px;"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                Accéder au Tableau de bord
+                {{ t('welcome.ctaDashboard') }}
               </button>
               <button class="w-cta-secondary" @click="goToDepot">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; margin-right: 8px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                Effectuer un nouveau dépôt
+                {{ t('welcome.ctaDepot') }}
               </button>
             </div>
             <div class="w-hero-features">
-              <span class="w-feature-badge">✓ Marques</span>
-              <span class="w-feature-badge">✓ Brevets</span>
-              <span class="w-feature-badge">✓ Dessins & Modèles</span>
-              <span class="w-feature-badge">✓ Noms Commerciaux</span>
-              <span class="w-feature-badge">✓ Système de Madrid</span>
+              <span class="w-feature-badge">{{ t('welcome.featMarks') }}</span>
+              <span class="w-feature-badge">{{ t('welcome.featPatents') }}</span>
+              <span class="w-feature-badge">{{ t('welcome.featModels') }}</span>
+              <span class="w-feature-badge">{{ t('welcome.featNames') }}</span>
+              <span class="w-feature-badge">{{ t('welcome.featMadrid') }}</span>
             </div>
           </div>
           <div class="w-hero-stats">
@@ -143,8 +158,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
               </span>
               <div class="w-stat-info">
-                <strong>Depuis 1994</strong>
-                <small>Opérationnel</small>
+                <strong>{{ t('welcome.statSince') }}</strong>
+                <small>{{ t('welcome.statOperational') }}</small>
               </div>
             </div>
             <div class="w-stat-card">
@@ -152,8 +167,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
               </span>
               <div class="w-stat-info">
-                <strong>OMPI / PCT</strong>
-                <small>International</small>
+                <strong>{{ t('welcome.statWipo') }}</strong>
+                <small>{{ t('welcome.statInternational') }}</small>
               </div>
             </div>
             <div class="w-stat-card">
@@ -161,8 +176,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v1"></path><path d="M18 8h4a2 2 0 0 1-2 2h-4"></path><circle cx="6" cy="12" r="2"></circle><circle cx="21" cy="14" r="1"></circle></svg>
               </span>
               <div class="w-stat-info">
-                <strong>Ord. 89-019</strong>
-                <small>Cadre Légal</small>
+                <strong>{{ t('welcome.statOrd') }}</strong>
+                <small>{{ t('welcome.statLegal') }}</small>
               </div>
             </div>
           </div>
@@ -177,9 +192,9 @@ const goToParametres = () => router.push({ name: 'parametres' })
           <div class="w-card-header">
             <h2 class="w-card-title" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 18px; height: 18px; color: #d97706;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
-              Comment déposer une marque ?
+              {{ t('welcome.guideTitle') }}
             </h2>
-            <p class="w-card-desc">Suivez les 5 étapes recommandées par l'OMAPI pour protéger votre marque à Madagascar.</p>
+            <p class="w-card-desc">{{ t('welcome.guideDesc') }}</p>
           </div>
 
           <!-- Step selector -->
@@ -210,7 +225,7 @@ const goToParametres = () => router.push({ name: 'parametres' })
             <div class="w-step-detail" :key="activeStep">
               <template v-for="s in steps" :key="s.num">
                 <div v-if="activeStep === s.num">
-                  <div class="w-step-badge" :style="`background: ${s.accent}`">ÉTAPE {{ s.num }} / 5</div>
+                  <div class="w-step-badge" :style="`background: ${s.accent}`">{{ t('welcome.stepBadge', { num: s.num }) }}</div>
                   <h3 class="w-step-title" style="display: flex; align-items: center; gap: 8px;">
                     <svg v-if="s.num === 1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 22px; height: 22px; vertical-align: middle; display: inline-block;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                     <svg v-else-if="s.num === 2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 22px; height: 22px; vertical-align: middle; display: inline-block;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -227,8 +242,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   </div>
                   <!-- Navigation arrows inside the panel -->
                   <div class="w-step-nav">
-                    <button class="w-step-nav-btn" @click="activeStep = Math.max(1, activeStep - 1)" :disabled="activeStep === 1">← Précédent</button>
-                    <button class="w-step-nav-btn w-step-nav-next" @click="activeStep = Math.min(5, activeStep + 1)" :disabled="activeStep === 5" :style="`background: ${s.accent}; border-color: ${s.accent}`">Suivant →</button>
+                    <button class="w-step-nav-btn" @click="activeStep = Math.max(1, activeStep - 1)" :disabled="activeStep === 1">{{ t('common.prev') }}</button>
+                    <button class="w-step-nav-btn w-step-nav-next" @click="activeStep = Math.min(5, activeStep + 1)" :disabled="activeStep === 5" :style="`background: ${s.accent}; border-color: ${s.accent}`">{{ t('common.next') }}</button>
                   </div>
                 </div>
               </template>
@@ -241,28 +256,24 @@ const goToParametres = () => router.push({ name: 'parametres' })
           <div class="w-card-header">
             <h2 class="w-card-title" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 18px; height: 18px; color: #0A3A6A;"><line x1="3" y1="22" x2="21" y2="22"></line><line x1="6" y1="18" x2="6" y2="11"></line><line x1="10" y1="18" x2="10" y2="11"></line><line x1="14" y1="18" x2="14" y2="11"></line><line x1="18" y1="18" x2="18" y2="11"></line><path d="M12 2L2 7h20L12 2z"></path></svg>
-              À propos de l'OMAPI
+              {{ t('welcome.aboutTitle') }}
             </h2>
-            <span class="w-about-tagline">Office Malgache de la Propriété Industrielle</span>
+            <span class="w-about-tagline">{{ t('welcome.aboutTagline') }}</span>
           </div>
 
           <div class="w-about-history">
             <h3 class="w-about-section-title" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-              Notre Histoire
+              {{ t('welcome.historyTitle') }}
             </h3>
-            <p class="w-about-text">
-              Suite au retrait de Madagascar de l'Accord de Libreville en 1974, l'<strong>ordonnance n° 89-019</strong> du 31 juillet 1989 a institué un régime de protection de la propriété industrielle à Madagascar. Le décret n° 92-994 du 2 décembre 1992 a ensuite créé et organisé l'<strong>OMAPI</strong>, opérationnel depuis le <strong>1er avril 1994</strong>.
-            </p>
-            <p class="w-about-text">
-              Madagascar est membre de l'<strong>OMPI</strong> depuis 1989 et de l'<strong>Arrangement de Madrid</strong> depuis 2008, permettant la protection internationale des marques.
-            </p>
+            <p class="w-about-text" v-html="t('welcome.historyP1')"></p>
+            <p class="w-about-text" v-html="t('welcome.historyP2')"></p>
           </div>
 
           <div class="w-about-missions">
             <h3 class="w-about-section-title" style="display: inline-flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-              Nos Attributions
+              {{ t('welcome.missionsTitle') }}
             </h3>
             <ul class="w-missions-list">
               <li>
@@ -270,8 +281,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                 </span>
                 <div>
-                  <strong>Marques de produits et services</strong>
-                  <span>Dépôt, examen et certificat d'enregistrement</span>
+                  <strong>{{ t('welcome.m1Title') }}</strong>
+                  <span>{{ t('welcome.m1Desc') }}</span>
                 </div>
               </li>
               <li>
@@ -279,8 +290,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
                 </span>
                 <div>
-                  <strong>Brevets d'invention</strong>
-                  <span>Instruction et délivrance de brevets nationaux et PCT</span>
+                  <strong>{{ t('welcome.m2Title') }}</strong>
+                  <span>{{ t('welcome.m2Desc') }}</span>
                 </div>
               </li>
               <li>
@@ -288,8 +299,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.92 0 1.63-.77 1.63-1.7 0-.45-.18-.85-.46-1.2-.29-.34-.47-.79-.47-1.27 0-.93.74-1.69 1.65-1.69h1.86c5.22 0 9.42-4.14 9.42-9.25C21.66 5.86 17.32 2 12 2z"></path></svg>
                 </span>
                 <div>
-                  <strong>Dessins & modèles industriels</strong>
-                  <span>Protection des créations esthétiques</span>
+                  <strong>{{ t('welcome.m3Title') }}</strong>
+                  <span>{{ t('welcome.m3Desc') }}</span>
                 </div>
               </li>
               <li>
@@ -297,8 +308,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="9" y1="22" x2="9" y2="16"></line><line x1="15" y1="22" x2="15" y2="16"></line><line x1="9" y1="16" x2="15" y2="16"></line><path d="M9 12h6"></path><path d="M9 8h6"></path></svg>
                 </span>
                 <div>
-                  <strong>Noms commerciaux</strong>
-                  <span>Enregistrement des dénominations commerciales</span>
+                  <strong>{{ t('welcome.m4Title') }}</strong>
+                  <span>{{ t('welcome.m4Desc') }}</span>
                 </div>
               </li>
               <li>
@@ -306,8 +317,8 @@ const goToParametres = () => router.push({ name: 'parametres' })
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
                 </span>
                 <div>
-                  <strong>Système de Madrid</strong>
-                  <span>Extension internationale de la protection des marques</span>
+                  <strong>{{ t('welcome.m5Title') }}</strong>
+                  <span>{{ t('welcome.m5Desc') }}</span>
                 </div>
               </li>
             </ul>
@@ -319,28 +330,67 @@ const goToParametres = () => router.push({ name: 'parametres' })
       <!-- Help Banner -->
       <div class="w-help-banner anim-fade-up" style="animation-delay: 0.55s">
         <div class="w-help-text">
-          <h3>Besoin d'aide ou de renseignements ?</h3>
-          <p>Nos équipes sont disponibles pour vous accompagner. Consultez notre messagerie ou ajustez vos paramètres de compte.</p>
+          <h3>{{ t('welcome.helpTitle') }}</h3>
+          <p>{{ t('welcome.helpDesc') }}</p>
         </div>
         <div class="w-help-actions">
           <button class="w-help-btn w-help-orange" @click="goToMessages" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            Messagerie
+            {{ t('layout.messages') }}
           </button>
           <button class="w-help-btn w-help-grey" @click="goToParametres" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-            Paramètres
+            {{ t('layout.settings') }}
           </button>
         </div>
       </div>
 
       <!-- Footer -->
       <footer class="w-footer">
-        <span>© {{ new Date().getFullYear() }} OMAPI — Office Malgache de la Propriété Industrielle</span>
-        <span>Portail E-Branding sécurisé • Tous droits réservés</span>
+        <span>{{ t('welcome.footerLeft', { year: new Date().getFullYear() }) }}</span>
+        <span>{{ t('welcome.footerRight') }}</span>
       </footer>
 
     </div>
+
+    <!-- Confirmation de déconnexion -->
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div v-if="showLogoutModal" class="logout-modal-backdrop" @click.self="cancelLogout">
+          <div class="logout-modal-card" role="dialog" aria-modal="true" aria-labelledby="logout-title-w">
+
+            <!-- Icône déconnexion -->
+            <div class="logout-modal-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </div>
+
+            <h3 id="logout-title-w" class="logout-modal-title">{{ t('layout.logoutModalTitle') }}</h3>
+
+            <p class="logout-modal-desc">
+              {{ t('layout.logoutModalDesc') }}
+            </p>
+            <p class="logout-modal-subdesc">
+              {{ t('layout.logoutModalSubdesc') }}
+            </p>
+
+            <!-- Boutons d'action -->
+            <div class="logout-modal-actions">
+              <button type="button" class="btn-logout-no" @click="cancelLogout">
+                {{ t('common.cancel') }}
+              </button>
+              <button type="button" class="btn-logout-yes" @click="confirmLogout">
+                {{ t('layout.logoutConfirm') }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
   </div>
 </template>
 
@@ -1027,5 +1077,145 @@ const goToParametres = () => router.push({ name: 'parametres' })
   .w-content-area { padding: 20px; }
   .w-official-badge { display: none; }
   .w-hero-ctas { flex-direction: column; }
+}
+
+/* ─── CONFIRMATION DÉCONNEXION ───────────────────── */
+.logout-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 20, 39, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  padding: 20px;
+}
+
+.logout-modal-card {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 420px;
+  padding: 36px 32px 28px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(10, 58, 106, 0.22), 0 0 0 1px rgba(226, 232, 240, 0.6);
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.logout-modal-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #f0f6ff;
+  border: 2px solid #dbeafe;
+  color: #0a3a6a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
+
+.logout-modal-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.logout-modal-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #0a3a6a;
+  margin: 0 0 10px 0;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+}
+
+.logout-modal-desc {
+  font-size: 0.925rem;
+  color: #475569;
+  font-weight: 400;
+  line-height: 1.6;
+  margin: 0 0 4px 0;
+}
+
+.logout-modal-subdesc {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  margin: 0 0 28px 0;
+  line-height: 1.5;
+  font-style: italic;
+}
+
+.logout-modal-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-logout-no,
+.btn-logout-yes {
+  flex: 1;
+  padding: 12px 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  letter-spacing: 0.1px;
+}
+
+.btn-logout-no {
+  background: #f8fafc;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.btn-logout-no:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.btn-logout-yes {
+  background: #0a3a6a;
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 4px 14px rgba(10, 58, 106, 0.28);
+}
+
+.btn-logout-yes:hover {
+  background: #0088cc;
+  box-shadow: 0 6px 18px rgba(0, 136, 204, 0.3);
+  transform: translateY(-1px);
+}
+
+.btn-logout-yes:active {
+  transform: translateY(0);
+}
+
+/* Modal fade transition */
+.modal-fade-enter-active,
+.modal-fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.modal-fade-enter-from,
+.modal-fade-leave-to {
+  opacity: 0;
 }
 </style>

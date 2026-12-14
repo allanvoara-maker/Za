@@ -11,21 +11,29 @@ if (storedToken) {
   axios.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`
 }
 
+const clearSession = () => {
+  localStorage.removeItem('token')
+  localStorage.removeItem('isAuthenticated')
+  localStorage.removeItem('portalUser')
+  isAuthenticated.value = false
+  currentUser.value = null
+  delete axios.defaults.headers.common['Authorization']
+}
+
 // Global interceptor to handle expired sessions (401 Unauthorized)
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      localStorage.removeItem('token')
-      localStorage.removeItem('isAuthenticated')
-      localStorage.removeItem('portalUser')
-      isAuthenticated.value = false
-      currentUser.value = null
-      delete axios.defaults.headers.common['Authorization']
-      
-      // Redirect immediately to login with reason
-      if (typeof window !== 'undefined') {
-        window.location.href = '/login?reason=session_expired'
+      const hadSession = !!localStorage.getItem('token')
+      clearSession()
+
+      // Redirect immediately to login with reason only if user wasn't already on auth pages
+      if (typeof window !== 'undefined' && hadSession) {
+        const path = window.location.pathname
+        if (path !== '/login' && path !== '/register') {
+          window.location.href = '/login?reason=session_expired'
+        }
       }
     }
     return Promise.reject(error)
@@ -38,7 +46,10 @@ export const useAuth = () => {
 
   const login = async (email: string, password: string): Promise<boolean> => {
     try {
-      const response = await axios.post(`${API_URL}/auth/login`, { email, password })
+      const response = await axios.post(`${API_URL}/auth/login`, {
+        email: email.trim().toLowerCase(),
+        password
+      })
       
       const { token, user } = response.data
       
@@ -63,12 +74,7 @@ export const useAuth = () => {
   }
 
   const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('isAuthenticated')
-    localStorage.removeItem('portalUser')
-    isAuthenticated.value = false
-    currentUser.value = null
-    delete axios.defaults.headers.common['Authorization']
+    clearSession()
     router.push('/login')
   }
 
@@ -76,7 +82,8 @@ export const useAuth = () => {
     isAuthenticated,
     currentUser,
     login,
-    logout
+    logout,
+    clearSession
   }
 }
 

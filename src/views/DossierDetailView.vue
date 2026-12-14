@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuth } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -18,6 +19,7 @@ const route  = useRoute()
 const router = useRouter()
 const API_URL = 'http://localhost:3000/api'
 const { currentUser } = useAuth()
+const { t, translateStatus, translateType, getNiceClassName } = usePortalI18n()
 
 // Full dossier data fetched from backend
 const dossier = ref<any>(null)
@@ -55,23 +57,12 @@ const initMap = (lat: number, lng: number) => {
   }).addTo(mapInstance)
   L.marker([lat, lng])
     .addTo(mapInstance)
-    .bindPopup('Depot soumis depuis ici')
+    .bindPopup(t('detail.mapPopup'))
     .openPopup()
 }
 
 onMounted(fetchDossier)
 onUnmounted(() => { if (mapInstance) { mapInstance.remove(); mapInstance = null } })
-
-// Nice class names map
-const niceClassNames: Record<number, string> = {
-  1: 'Produits chimiques',
-  3: 'Cosmétiques et parfums',
-  9: 'Appareils scientifiques et logiciels',
-  25: 'Vêtements et chaussures',
-  35: 'Publicité et gestion des affaires',
-  41: 'Éducation et divertissement',
-  42: 'Services scientifiques et technologiques'
-}
 
 const getStatusClass = (status: string) => {
   if (!status) return 'badge-blue'
@@ -87,20 +78,20 @@ const timeline = computed(() => {
   if (!dossier.value) return []
   const s = dossier.value.status
   return [
-    { label: 'Dossier créé',         date: dossier.value.date, done: true },
-    { label: "Examen de la demande", date: '—', done: s !== "En attente d'examen" },
-    { label: 'Publication',          date: '—', done: s === 'Publié' || s === 'Enregistré' },
-    { label: 'Enregistrement',       date: '—', done: s === 'Enregistré' }
+    { label: t('detail.stepCreated'),    date: dossier.value.date, done: true },
+    { label: t('detail.stepExam'),       date: '—', done: s !== "En attente d'examen" },
+    { label: t('detail.stepPublished'),  date: '—', done: s === 'Publié' || s === 'Enregistré' },
+    { label: t('detail.stepRegistered'), date: '—', done: s === 'Enregistré' }
   ]
 })
 
 const handleDelete = async () => {
-  if (!confirm(`Supprimer le dossier ${dossier.value?.id} ?`)) return
+  if (!confirm(t('detail.confirmDelete', { id: dossier.value?.id }))) return
   try {
     await axios.delete(`${API_URL}/dossiers/${route.params.id}`)
     router.push(currentUser.value?.role === 'admin' ? '/portal/admin' : '/portal/dossiers')
   } catch {
-    alert('Erreur lors de la suppression.')
+    alert(t('detail.deleteErr'))
   }
 }
 
@@ -112,9 +103,9 @@ const handleUpdateStatus = async () => {
   try {
     await axios.put(`${API_URL}/admin/dossiers/${dossier.value.id}/status`, { status: selectedStatus.value })
     dossier.value.status = selectedStatus.value
-    alert('Statut mis à jour avec succès.')
+    alert(t('detail.statusUpdated'))
   } catch {
-    alert('Erreur lors de la mise à jour du statut.')
+    alert(t('detail.statusUpdateErr'))
   } finally {
     statusSaving.value = false
   }
@@ -136,9 +127,9 @@ const getScoreColor = (val: number) => {
   return '#ef4444'
 }
 const getScoreLabel = (val: number) => {
-  if (val >= 80) return 'Très Original'
-  if (val >= 50) return 'Modérément Original'
-  return 'Risque Élevé de Confusion'
+  if (val >= 80) return t('detail.scoreHigh')
+  if (val >= 50) return t('detail.scoreMed')
+  return t('detail.scoreLow')
 }
 const getScoreClass = (val: number) => {
   if (val >= 80) return 'score-green'
@@ -151,12 +142,12 @@ const getScoreClass = (val: number) => {
   <!-- Loading state -->
   <div v-if="loading" class="loading-screen">
     <div class="spinner"></div>
-    <p>Chargement du dossier...</p>
+    <p>{{ t('detail.loading') }}</p>
   </div>
 
   <!-- Not found -->
   <div v-else-if="notFound" class="loading-screen">
-    <p>Dossier introuvable. <router-link :to="currentUser?.role === 'admin' ? '/portal/admin' : '/portal/dossiers'">← Retour {{ currentUser?.role === 'admin' ? 'au Tableau de bord' : 'à mes dossiers' }}</router-link></p>
+    <p>{{ t('detail.notFound') }} <router-link :to="currentUser?.role === 'admin' ? '/portal/admin' : '/portal/dossiers'">{{ currentUser?.role === 'admin' ? t('detail.backAdmin') : t('detail.backClient') }}</router-link></p>
   </div>
 
   <!-- Main detail view -->
@@ -165,7 +156,7 @@ const getScoreClass = (val: number) => {
     <!-- Breadcrumb -->
     <div class="breadcrumb mb-30">
       <router-link :to="currentUser?.role === 'admin' ? '/portal/admin' : '/portal/dossiers'" class="back-link">
-        ← Retour {{ currentUser?.role === 'admin' ? 'au Tableau de bord' : 'à Mes Dossiers' }}
+        {{ currentUser?.role === 'admin' ? t('detail.backAdmin') : t('detail.backClient') }}
       </router-link>
       <span class="sep">/</span>
       <span class="current">{{ dossier.id }}</span>
@@ -174,15 +165,15 @@ const getScoreClass = (val: number) => {
     <!-- Header -->
     <div class="detail-header mb-30">
       <div class="detail-title-area">
-        <div class="type-chip">{{ dossier.type }}</div>
+        <div class="type-chip">{{ translateType(dossier.type) }}</div>
         <h1 class="dossier-title">{{ dossier.name }}</h1>
-        <p class="ref-label">Référence : <strong>{{ dossier.id }}</strong> &nbsp;·&nbsp; Déposé le <strong>{{ dossier.date }}</strong></p>
+        <p class="ref-label">{{ t('detail.refLine') }} <strong>{{ dossier.id }}</strong> &nbsp;·&nbsp; {{ t('detail.filedOn') }} <strong>{{ dossier.date }}</strong></p>
       </div>
       <div class="header-actions">
-        <span :class="['big-badge', getStatusClass(dossier.status)]">{{ dossier.status }}</span>
+        <span :class="['big-badge', getStatusClass(dossier.status)]">{{ translateStatus(dossier.status) }}</span>
         <button class="btn btn-danger btn-sm no-print" @click="handleDelete" style="display: inline-flex; align-items: center; gap: 6px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-          Supprimer
+          {{ t('common.delete') }}
         </button>
       </div>
     </div>
@@ -194,43 +185,43 @@ const getScoreClass = (val: number) => {
         <div class="detail-card mb-20">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-            Informations générales
+            {{ t('detail.generalInfo') }}
           </h2>
           <div class="info-grid">
             <div class="info-item">
-              <div class="info-label">Type de dépôt</div>
-              <div class="info-value">{{ dossier.type }}</div>
+              <div class="info-label">{{ t('detail.filingType') }}</div>
+              <div class="info-value">{{ translateType(dossier.type) }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Dénomination</div>
+              <div class="info-label">{{ t('detail.denomination') }}</div>
               <div class="info-value">{{ dossier.name }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Numéro de référence</div>
+              <div class="info-label">{{ t('detail.refNumber') }}</div>
               <div class="info-value mono">{{ dossier.id }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Date de dépôt</div>
+              <div class="info-label">{{ t('detail.filingDate') }}</div>
               <div class="info-value">{{ dossier.date }}</div>
             </div>
             <div class="info-item full">
-              <div class="info-label">Statut actuel</div>
+              <div class="info-label">{{ t('detail.currentStatus') }}</div>
               <div class="info-value">
-                <span :class="['badge', getStatusClass(dossier.status)]">{{ dossier.status }}</span>
+                <span :class="['badge', getStatusClass(dossier.status)]">{{ translateStatus(dossier.status) }}</span>
               </div>
             </div>
             <div v-if="currentUser?.role === 'admin'" class="info-item full">
-              <div class="info-label">Changer le statut</div>
+              <div class="info-label">{{ t('detail.changeStatus') }}</div>
               <div class="status-edit-row">
                 <select v-model="selectedStatus" class="status-select">
-                  <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
+                  <option v-for="s in statusOptions" :key="s" :value="s">{{ translateStatus(s) }}</option>
                 </select>
                 <button
                   class="btn btn-primary btn-sm"
                   :disabled="statusSaving || selectedStatus === dossier.status"
                   @click="handleUpdateStatus"
                 >
-                  {{ statusSaving ? 'Mise à jour...' : 'Enregistrer le statut' }}
+                  {{ statusSaving ? t('detail.updatingStatus') : t('detail.saveStatus') }}
                 </button>
               </div>
             </div>
@@ -241,35 +232,35 @@ const getScoreClass = (val: number) => {
         <div v-if="dossier.type === 'Marque' && dossier.details" class="detail-card mb-20">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-            Détails de la marque
+            {{ t('detail.brandDetails') }}
           </h2>
 
           <!-- Logo preview -->
           <div v-if="dossier.details.logo_url" class="logo-preview-block mb-20">
-            <div class="info-label mb-10">Logo déposé</div>
+            <div class="info-label mb-10">{{ t('detail.submittedLogo') }}</div>
             <div class="logo-wrapper">
-              <img :src="dossier.details.logo_url" alt="Logo de la marque" class="logo-img">
+              <img :src="dossier.details.logo_url" :alt="t('detail.submittedLogo')" class="logo-img">
             </div>
           </div>
 
           <div class="info-grid">
             <div class="info-item">
-              <div class="info-label">Type de marque</div>
-              <div class="info-value">{{ dossier.details.brand_type || '—' }}</div>
+              <div class="info-label">{{ t('detail.brandType') }}</div>
+              <div class="info-value">{{ dossier.details.brand_type ? translateType(dossier.details.brand_type) : '—' }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Couleurs revendiquées</div>
-              <div class="info-value">{{ dossier.details.brand_colors || 'Non spécifié' }}</div>
+              <div class="info-label">{{ t('detail.claimedColors') }}</div>
+              <div class="info-value">{{ dossier.details.brand_colors || t('common.notSpecified') }}</div>
             </div>
           </div>
 
           <!-- Nice Classes -->
           <div v-if="dossier.classes && dossier.classes.length" class="mt-20 pt-20 border-top">
-            <div class="info-label mb-10">Classes de Nice ({{ dossier.classes.length }})</div>
+            <div class="info-label mb-10">{{ t('detail.niceClasses', { count: dossier.classes.length }) }}</div>
             <div class="classes-list">
               <div v-for="id in dossier.classes" :key="id" class="class-tag">
                 <span class="class-num">Cl. {{ id }}</span>
-                <span class="class-name">{{ niceClassNames[id] || 'Classe ' + id }}</span>
+                <span class="class-name">{{ getNiceClassName(id) }}</span>
               </div>
             </div>
           </div>
@@ -279,23 +270,23 @@ const getScoreClass = (val: number) => {
         <div v-if="dossier.details" class="detail-card mb-20">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            Informations du demandeur
+            {{ t('detail.applicantInfo') }}
           </h2>
           <div class="info-grid">
             <div class="info-item">
-              <div class="info-label">Type</div>
-              <div class="info-value">{{ dossier.details.applicant_type || '—' }}</div>
+              <div class="info-label">{{ t('detail.type') }}</div>
+              <div class="info-value">{{ dossier.details.applicant_type ? translateType(dossier.details.applicant_type) : '—' }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Nationalité</div>
+              <div class="info-label">{{ t('detail.nationality') }}</div>
               <div class="info-value">{{ dossier.details.applicant_nationality || '—' }}</div>
             </div>
             <div class="info-item">
-              <div class="info-label">Téléphone</div>
+              <div class="info-label">{{ t('detail.phone') }}</div>
               <div class="info-value">{{ dossier.details.applicant_phone || '—' }}</div>
             </div>
             <div class="info-item full">
-              <div class="info-label">Adresse</div>
+              <div class="info-label">{{ t('detail.address') }}</div>
               <div class="info-value">{{ dossier.details.applicant_address || '—' }}</div>
             </div>
           </div>
@@ -305,7 +296,7 @@ const getScoreClass = (val: number) => {
         <div v-if="dossier.details?.brand_description" class="detail-card mb-20">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-            Description de la marque
+            {{ t('detail.brandDescription') }}
           </h2>
           <p class="brand-description-text">{{ dossier.details.brand_description }}</p>
         </div>
@@ -314,9 +305,9 @@ const getScoreClass = (val: number) => {
         <div v-if="currentUser?.role === 'admin' && originalityReport" class="detail-card mb-20 originality-admin-panel">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-            Rapport d'Originalité IA
+            {{ t('detail.aiReportTitle') }}
           </h2>
-          <p class="admin-report-meta">Analyse effectuée par le déposant lors de la soumission du dossier.</p>
+          <p class="admin-report-meta">{{ t('detail.aiReportMeta') }}</p>
 
           <div class="admin-score-row">
             <!-- SVG Gauge -->
@@ -331,7 +322,7 @@ const getScoreClass = (val: number) => {
                   :stroke-dashoffset="2 * Math.PI * 40 * (1 - originalityReport.score / 100)"
                 />
                 <text class="admin-gauge-num" x="50" y="52">{{ originalityReport.score }}%</text>
-                <text class="admin-gauge-lbl" x="50" y="70">Original</text>
+                <text class="admin-gauge-lbl" x="50" y="70">{{ t('detail.original') }}</text>
               </svg>
             </div>
 
@@ -342,7 +333,7 @@ const getScoreClass = (val: number) => {
               <div class="admin-ai-explanation">
                 <div class="admin-ai-label" style="display: inline-flex; align-items: center; gap: 6px;">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #7c3aed;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                  Analyse IA
+                  {{ t('detail.aiAnalysis') }}
                 </div>
                 <p>{{ originalityReport.explanation }}</p>
               </div>
@@ -351,28 +342,28 @@ const getScoreClass = (val: number) => {
 
           <!-- Similar marks table -->
           <div v-if="originalityReport.topMatches && originalityReport.topMatches.length > 0" class="admin-matches-section">
-            <h4 class="admin-matches-title">Marques similaires détectées lors de l'analyse :</h4>
+            <h4 class="admin-matches-title">{{ t('detail.similarMarksTitle') }}</h4>
             <div class="admin-matches-table-wrapper">
               <table class="admin-matches-table">
                 <thead>
                   <tr>
-                    <th>Marque</th>
-                    <th>Déposant</th>
-                    <th>Pays</th>
-                    <th>Statut</th>
-                    <th class="text-right">Similarité</th>
+                    <th>{{ t('detail.colMark') }}</th>
+                    <th>{{ t('detail.colOwner') }}</th>
+                    <th>{{ t('detail.colCountry') }}</th>
+                    <th>{{ t('admin.colStatus') }}</th>
+                    <th class="text-right">{{ t('detail.colSimilarity') }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="m in originalityReport.topMatches" :key="m.name">
                     <td>
                       <strong>{{ m.name }}</strong>
-                      <span v-if="m.details?.exact" class="flag-exact">Exact</span>
-                      <span v-if="m.details?.phonetic" class="flag-phonetic">Phonétique</span>
+                      <span v-if="m.details?.exact" class="flag-exact">{{ t('detail.flagExact') }}</span>
+                      <span v-if="m.details?.phonetic" class="flag-phonetic">{{ t('detail.flagPhonetic') }}</span>
                     </td>
                     <td class="text-muted">{{ m.owner }}</td>
                     <td><span class="country-chip">{{ m.country }}</span></td>
-                    <td>{{ m.status }}</td>
+                    <td>{{ translateStatus(m.status) }}</td>
                     <td class="text-right">
                       <div class="sim-display">
                         <span class="sim-num" :style="{ color: m.similarity > 75 ? '#ef4444' : m.similarity > 50 ? '#d97706' : '#0088cc' }">
@@ -393,7 +384,7 @@ const getScoreClass = (val: number) => {
           </div>
           <div v-else class="admin-no-conflicts" style="display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #16a34a; flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-            <span>Aucune marque conflictuelle détectée lors de l'analyse du déposant.</span>
+            <span>{{ t('detail.noConflicts') }}</span>
           </div>
         </div>
 
@@ -401,11 +392,11 @@ const getScoreClass = (val: number) => {
         <div class="action-bar no-print">
           <button class="btn btn-outline" @click="handleDownloadReceipt" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Télécharger le récépissé
+            {{ t('detail.downloadReceipt') }}
           </button>
-          <a :href="`mailto:support@omapi.mg?subject=Demande concernant le dossier ${dossier.id}`" class="btn btn-outline text-decoration-none" style="display: inline-flex; align-items: center; gap: 8px;">
+          <a :href="`mailto:support@omapi.mg?subject=${encodeURIComponent(t('detail.emailSubject', { id: dossier.id }))}`" class="btn btn-outline text-decoration-none" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-            Contacter l'OMAPI
+            {{ t('detail.contactOmapi') }}
           </a>
         </div>
       </div>
@@ -415,7 +406,7 @@ const getScoreClass = (val: number) => {
         <div class="detail-card mb-20">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-            Suivi de la procédure
+            {{ t('detail.timelineTitle') }}
           </h2>
           <div class="timeline">
             <div
@@ -436,7 +427,7 @@ const getScoreClass = (val: number) => {
 
           <div class="info-box mt-20" style="display: flex; align-items: flex-start; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #0A3A6A; flex-shrink: 0; margin-top: 2px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            <span>Les délais d'examen peuvent varier entre <strong>3 et 12 mois</strong> selon la complexité du dossier. L'OMAPI vous informera de toute évolution par email.</span>
+            <span v-html="t('detail.timelineNote')"></span>
           </div>
         </div>
 
@@ -444,12 +435,12 @@ const getScoreClass = (val: number) => {
         <div v-if="dossier && dossier.lat && dossier.lng" class="detail-card">
           <h2 class="section-title" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px; color: #0A3A6A;"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
-            Emplacement du dépôt
+            {{ t('detail.mapTitle') }}
           </h2>
           <div id="dossier-map" class="mb-10" style="height: 220px; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; z-index: 1;"></div>
           <div class="info-box" style="display: flex; align-items: flex-start; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #0A3A6A; flex-shrink: 0; margin-top: 2px;"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            <span>Ce dossier a été soumis avec géolocalisation. Coordonnées : <strong>{{ dossier.lat.toFixed(6) }}, {{ dossier.lng.toFixed(6) }}</strong>.</span>
+            <span>{{ t('detail.mapGeoNote', { lat: dossier.lat.toFixed(6), lng: dossier.lng.toFixed(6) }) }}</span>
           </div>
         </div>
       </div>

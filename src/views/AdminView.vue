@@ -3,6 +3,8 @@ import { ref, computed, onMounted, nextTick, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { useAuth } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
+import LanguageSwitcher from '../components/ui/LanguageSwitcher.vue'
 import L from 'leaflet'
 import { Doughnut, Line } from 'vue-chartjs'
 import {
@@ -40,6 +42,7 @@ ChartJS.register(
 )
 
 const { currentUser } = useAuth()
+const { lang, t, translateStatus, translateType, translateRole, formatDateLocale } = usePortalI18n()
 const router = useRouter()
 const API_URL = 'http://localhost:3000/api'
 
@@ -54,6 +57,7 @@ interface AdminDossier {
   lat?: number | null
   lng?: number | null
   batch_id?: string | null
+  admin_seen?: number
 }
 
 interface AdminUser {
@@ -122,10 +126,10 @@ const fetchData = async () => {
     users.value = usersRes.data
   } catch (err: any) {
     if (err.response?.status === 403) {
-      showToast('Accès refusé : Droits administrateur requis.')
+      showToast(t('admin.toastForbidden'))
       router.push('/portal/dashboard')
     } else {
-      showToast('Erreur de connexion au serveur backend')
+      showToast(t('admin.toastServerErr'))
     }
   } finally {
     loading.value = false
@@ -137,9 +141,9 @@ const updateStatus = async (dossierId: string, newStatus: string) => {
     await axios.put(`${API_URL}/admin/dossiers/${dossierId}/status`, { status: newStatus })
     const dossier = dossiers.value.find((d) => d.id === dossierId)
     if (dossier) dossier.status = newStatus
-    showToast(`Statut mis à jour : ${newStatus}`)
+    showToast(t('admin.toastStatusUpdated', { status: translateStatus(newStatus) }))
   } catch {
-    showToast('Erreur lors de la mise à jour')
+    showToast(t('admin.toastStatusErr'))
   }
 }
 
@@ -173,8 +177,7 @@ const stats = computed(() => {
   }
 })
 
-const formatDate = (dateStr: string) =>
-  new Date(dateStr).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+const formatDate = (dateStr: string) => formatDateLocale(dateStr)
 const recentDossiers = computed(() => dossiers.value.slice(0, 5))
 
 const normalizeStatus = (status: string) => status.toLowerCase()
@@ -191,7 +194,12 @@ const dossierDistribution = computed(() => {
 })
 
 const adminChartData = computed(() => ({
-  labels: ['En attente', "En cours d'examen", 'Examinés (publiés/enregistrés)', 'Rejetés'],
+  labels: [
+    t('admin.chartPending'),
+    t('admin.chartReviewing'),
+    t('admin.chartExamined'),
+    t('admin.chartRejected'),
+  ],
   datasets: [
     {
       backgroundColor: ['#ea580c', '#0284c7', '#10b981', '#ef4444'],
@@ -228,18 +236,27 @@ const adminChartOptions = {
 }
 
 // Admin growth chart – period-aware (Cette semaine → days, Ce mois-ci → days, Cette année → months)
-const adminChartPeriod = ref<'Cette semaine' | 'Ce mois-ci' | 'Cette année'>('Cette année')
+const adminChartPeriod = ref<'week' | 'month' | 'year'>('year')
+
+const adminPeriodOptions = computed(() => [
+  { key: 'week' as const, label: t('admin.periodWeek') },
+  { key: 'month' as const, label: t('admin.periodMonth') },
+  { key: 'year' as const, label: t('admin.periodYear') },
+])
 
 const growthChartData = computed(() => {
   const now = new Date()
   const currentYear = now.getFullYear()
   const currentMonth = now.getMonth()
-  const daysShort = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
+  const daysShort =
+    lang.value === 'en'
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 
   let labels: string[] = []
   let data: number[] = []
 
-  if (adminChartPeriod.value === 'Cette semaine') {
+  if (adminChartPeriod.value === 'week') {
     // Last 7 days → show each day name
     for (let i = 6; i >= 0; i--) {
       const target = new Date()
@@ -255,7 +272,7 @@ const growthChartData = computed(() => {
       }).length
       data.push(count)
     }
-  } else if (adminChartPeriod.value === 'Ce mois-ci') {
+  } else if (adminChartPeriod.value === 'month') {
     // Every day of the current month up to today
     const today = now.getDate()
     for (let day = 1; day <= today; day++) {
@@ -270,21 +287,11 @@ const growthChartData = computed(() => {
       data.push(count)
     }
   } else {
-    // Cette année → months up to current month
-    const monthsList = [
-      'Jan',
-      'Fév',
-      'Mar',
-      'Avr',
-      'Mai',
-      'Juin',
-      'Juil',
-      'Août',
-      'Sept',
-      'Oct',
-      'Nov',
-      'Déc',
-    ]
+    // year → months up to current month
+    const monthsList =
+      lang.value === 'en'
+        ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        : ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc']
     labels = monthsList.slice(0, currentMonth + 1)
     data = labels.map(
       (_, idx) =>
@@ -300,7 +307,7 @@ const growthChartData = computed(() => {
     labels,
     datasets: [
       {
-        label: 'Volume de dépôts',
+        label: t('admin.datasetVolume'),
         borderColor: '#0088CC',
         backgroundColor: 'rgba(0, 136, 204, 0.1)',
         borderWidth: 3,
@@ -333,38 +340,118 @@ const adminLineChartOptions = {
   },
 }
 
-let mapInstance: L.Map | null = null
+type MapStatusFilter =
+  | 'all'
+  | 'new'
+  | 'pending'
+  | 'reviewing'
+  | 'published'
+  | 'registered'
+  | 'rejected'
 
-const initGlobalMap = () => {
-  if (mapInstance) {
-    mapInstance.remove()
-    mapInstance = null
+const isNewDossier = (d: AdminDossier) => {
+  if (d.admin_seen !== undefined && d.admin_seen !== null) {
+    return d.admin_seen === 0
   }
+  return d.status.includes('attente')
+}
 
-  const el = document.getElementById('admin-global-map')
-  if (!el) return
+const MAP_STATUS_DEFS: Array<{
+  key: Exclude<MapStatusFilter, 'all' | 'new'>
+  color: string
+  labelKey: string
+  match: (status: string) => boolean
+}> = [
+  {
+    key: 'pending',
+    color: '#ea580c',
+    labelKey: 'admin.mapLegendPending',
+    match: (s) => s.includes('attente'),
+  },
+  {
+    key: 'reviewing',
+    color: '#0284c7',
+    labelKey: 'admin.mapLegendReviewing',
+    match: (s) => !s.includes('attente') && s !== 'Publié' && s !== 'Enregistré' && s !== 'Rejeté',
+  },
+  {
+    key: 'published',
+    color: '#0f766e',
+    labelKey: 'admin.mapLegendPublished',
+    match: (s) => s === 'Publié',
+  },
+  {
+    key: 'registered',
+    color: '#16a34a',
+    labelKey: 'admin.mapLegendRegistered',
+    match: (s) => s === 'Enregistré',
+  },
+  {
+    key: 'rejected',
+    color: '#dc2626',
+    labelKey: 'admin.mapLegendRejected',
+    match: (s) => s === 'Rejeté',
+  },
+]
 
-  const locatedDossiers = dossiers.value.filter((d) => d.lat && d.lng)
+const mapStatusFilter = ref<MapStatusFilter>('all')
+const mapHistorySort = ref<'desc' | 'asc'>('desc')
+const selectedMapDossierId = ref<string | null>(null)
 
-  // Default to Madagascar center if no coordinates
-  const mapCenter: [number, number] =
-    locatedDossiers.length > 0
-      ? [locatedDossiers[0].lat!, locatedDossiers[0].lng!]
-      : [-18.8792, 47.5079] // Antananarivo
+const getMapStatusColor = (status: string) => {
+  const def = MAP_STATUS_DEFS.find((d) => d.match(status))
+  return def ? def.color : '#0284c7'
+}
 
-  mapInstance = L.map(el).setView(mapCenter, 6)
+const locatedDossiers = computed(() =>
+  dossiers.value.filter((d) => d.lat != null && d.lng != null),
+)
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: 'OpenStreetMap',
-  }).addTo(mapInstance)
+const newLocatedCount = computed(() => locatedDossiers.value.filter((d) => isNewDossier(d)).length)
 
-  locatedDossiers.forEach((d) => {
-    let color = '#0284c7'
-    if (d.status.includes('attente')) color = '#ea580c'
-    if (d.status === 'Publié') color = '#0f766e'
-    if (d.status === 'Enregistré') color = '#16a34a'
-    if (d.status === 'Rejeté') color = '#dc2626'
+const mapLegendItems = computed(() =>
+  MAP_STATUS_DEFS.map((def) => ({
+    ...def,
+    label: t(def.labelKey),
+    count: locatedDossiers.value.filter((d) => def.match(d.status)).length,
+  })),
+)
 
+const filteredLocatedDossiers = computed(() => {
+  let list = locatedDossiers.value
+  if (mapStatusFilter.value === 'new') {
+    list = locatedDossiers.value.filter((d) => isNewDossier(d))
+  } else {
+    const def = MAP_STATUS_DEFS.find((d) => d.key === mapStatusFilter.value)
+    if (def) {
+      list = locatedDossiers.value.filter((d) => def.match(d.status))
+    }
+  }
+  return [...list].sort((a, b) => {
+    const ta = new Date(a.created_at).getTime() || 0
+    const tb = new Date(b.created_at).getTime() || 0
+    return mapHistorySort.value === 'desc' ? tb - ta : ta - tb
+  })
+})
+
+const toggleMapStatusFilter = (key: MapStatusFilter) => {
+  mapStatusFilter.value = mapStatusFilter.value === key && key !== 'all' ? 'all' : key
+  selectedMapDossierId.value = null
+}
+
+let mapInstance: L.Map | null = null
+let markersLayer: L.LayerGroup | null = null
+const markersById = new Map<string, L.Marker>()
+
+const renderMapMarkers = (fitToFiltered = false) => {
+  if (!mapInstance || !markersLayer) return
+  markersLayer.clearLayers()
+  markersById.clear()
+
+  const list = filteredLocatedDossiers.value
+  list.forEach((d) => {
+    const color = getMapStatusColor(d.status)
+    const isNew = isNewDossier(d)
     const customMarkerHtml = `
       <div style="
         background-color: ${color};
@@ -372,7 +459,7 @@ const initGlobalMap = () => {
         height: 14px;
         border-radius: 50%;
         border: 2px solid white;
-        box-shadow: 0 0 4px rgba(0,0,0,0.4);
+        box-shadow: ${isNew ? '0 0 0 4px rgba(239, 68, 68, 0.32), 0 0 4px rgba(0,0,0,0.4)' : '0 0 4px rgba(0,0,0,0.4)'};
       "></div>
     `
 
@@ -383,35 +470,68 @@ const initGlobalMap = () => {
       iconAnchor: [7, 7],
     })
 
+    const newBadgeHtml = isNew
+      ? `<span style="display: inline-block; padding: 2px 7px; border-radius: 12px; font-size: 0.7rem; font-weight: 700; background: #fee2e2; color: #b91c1c; margin-left: 4px; margin-bottom: 8px;">${t('admin.mapHistoryNewBadge')}</span>`
+      : ''
+
     const popupHtml = `
-      <div style="font-family: sans-serif; font-size: 0.85rem; padding: 4px; min-width: 180px;">
+      <div style="font-family: sans-serif; font-size: 0.85rem; padding: 4px; min-width: 190px;">
         <strong style="font-size: 0.9rem; color: #0f172a; display: block; margin-bottom: 2px;">${d.name}</strong>
-        <span style="color: #64748b; font-size: 0.75rem; display: block; margin-bottom: 6px;">Réf : ${d.id}</span>
-        <span style="display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: bold; background: #e0f2fe; color: #0284c7; margin-bottom: 8px;">${d.status}</span>
+        <span style="color: #64748b; font-size: 0.75rem; display: block; margin-bottom: 6px;">${t('admin.mapPopupRef')} ${d.id}</span>
+        <span style="display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: bold; background: #e0f2fe; color: #0284c7; margin-bottom: 8px;">${translateStatus(d.status)}</span>${newBadgeHtml}
         <div style="border-top: 1px solid #f1f5f9; padding-top: 6px;">
-          <strong style="color: #334155;">Demandeur :</strong> ${d.user_name}<br>
+          <strong style="color: #334155;">${t('admin.mapPopupApplicant')}</strong> ${d.user_name}<br>
           <span style="color: #94a3b8; font-size: 0.75rem;">${d.user_email}</span>
         </div>
-        <button id="btn-open-${d.id}" style="
-          margin-top: 10px;
-          width: 100%;
-          background: #0099cc;
-          color: white;
-          border: none;
-          padding: 6px;
-          border-radius: 6px;
-          font-weight: bold;
-          font-size: 0.75rem;
-          cursor: pointer;
-        "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; margin-right: 4px; display: inline-block; vertical-align: middle;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg> Ouvrir le dossier</button>
+        <div style="display: flex; gap: 6px; margin-top: 10px;">
+          <button id="btn-zoom-${d.id}" style="
+            flex: 1;
+            background: #f1f5f9;
+            color: #0a3a6a;
+            border: 1px solid #cbd5e1;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.75rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+          "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg> ${t('admin.mapPopupZoom')}</button>
+          <button id="btn-open-${d.id}" style="
+            flex: 1;
+            background: #0099cc;
+            color: white;
+            border: none;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.75rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+          "><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg> ${t('admin.mapPopupOpen')}</button>
+        </div>
       </div>
     `
 
-    const marker = L.marker([d.lat!, d.lng!], { icon: customIcon }).addTo(mapInstance!)
+    const marker = L.marker([d.lat!, d.lng!], { icon: customIcon }).addTo(markersLayer!)
     marker.bindPopup(popupHtml)
+    markersById.set(d.id, marker)
 
-    // Bind click event inside popup when it opens
     marker.on('popupopen', () => {
+      selectedMapDossierId.value = d.id
+      const zoomBtn = document.getElementById(`btn-zoom-${d.id}`)
+      if (zoomBtn) {
+        zoomBtn.addEventListener('click', () => {
+          if (!mapInstance) return
+          const nextZoom = Math.min(Math.max((mapInstance.getZoom() || 6) + 4, 14), 18)
+          mapInstance.flyTo([d.lat!, d.lng!], nextZoom, { duration: 0.7 })
+        })
+      }
       const btn = document.getElementById(`btn-open-${d.id}`)
       if (btn) {
         btn.addEventListener('click', () => {
@@ -420,6 +540,81 @@ const initGlobalMap = () => {
       }
     })
   })
+
+  if (fitToFiltered && list.length > 0) {
+    if (list.length === 1) {
+      mapInstance.flyTo([list[0]!.lat!, list[0]!.lng!], 11, { duration: 0.6 })
+    } else {
+      const bounds = L.latLngBounds(list.map((d) => [d.lat!, d.lng!] as [number, number]))
+      mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 })
+    }
+  }
+}
+
+const initGlobalMap = () => {
+  if (mapInstance) {
+    mapInstance.remove()
+    mapInstance = null
+    markersLayer = null
+    markersById.clear()
+  }
+
+  const el = document.getElementById('admin-global-map')
+  if (!el) return
+
+  const initialList = filteredLocatedDossiers.value
+  const mapCenter: [number, number] =
+    initialList.length > 0
+      ? [initialList[0]!.lat!, initialList[0]!.lng!]
+      : [-18.8792, 47.5079] // Antananarivo
+
+  const singleWorldBounds: L.LatLngBoundsExpression = [
+    [-85, -180],
+    [85, 180],
+  ]
+
+  mapInstance = L.map(el, {
+    attributionControl: false,
+    minZoom: 2,
+    maxZoom: 18,
+    maxBounds: singleWorldBounds,
+    maxBoundsViscosity: 1.0,
+    worldCopyJump: false,
+  }).setView(mapCenter, 6)
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    noWrap: true,
+    bounds: singleWorldBounds,
+  }).addTo(mapInstance)
+
+  markersLayer = L.layerGroup().addTo(mapInstance)
+  renderMapMarkers(false)
+}
+
+const focusDossierOnMap = (d: AdminDossier) => {
+  if (d.lat == null || d.lng == null) return
+  selectedMapDossierId.value = d.id
+
+  const el = document.getElementById('admin-global-map')
+  el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+
+  if (!mapInstance) return
+  const marker = markersById.get(d.id)
+  const targetLatLng = L.latLng(d.lat, d.lng)
+  const alreadyFocused =
+    mapInstance.getCenter().distanceTo(targetLatLng) < 10 && mapInstance.getZoom() === 13
+
+  if (alreadyFocused) {
+    marker?.openPopup()
+    return
+  }
+
+  mapInstance.flyTo([d.lat, d.lng], 13, { duration: 0.85 })
+  if (marker) {
+    mapInstance.once('moveend', () => {
+      marker.openPopup()
+    })
+  }
 }
 
 // Watch activeTab to init map when clicking 'map'
@@ -431,7 +626,22 @@ watch(activeTab, async (newTab) => {
     if (mapInstance) {
       mapInstance.remove()
       mapInstance = null
+      markersLayer = null
+      markersById.clear()
     }
+  }
+})
+
+watch(mapStatusFilter, () => {
+  if (activeTab.value === 'map') {
+    renderMapMarkers(true)
+  }
+})
+
+watch(lang, async () => {
+  if (activeTab.value === 'map') {
+    await nextTick()
+    renderMapMarkers(false)
   }
 })
 
@@ -439,6 +649,8 @@ onUnmounted(() => {
   if (mapInstance) {
     mapInstance.remove()
     mapInstance = null
+    markersLayer = null
+    markersById.clear()
   }
 })
 
@@ -483,32 +695,13 @@ onMounted(fetchData)
           >
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
           </svg>
-          Tableau de Bord Administrateur
+          {{ t('admin.title') }}
         </h1>
         <p class="subtitle">
-          Bienvenue, {{ currentUser?.name }}. Gestion de toutes les demandes OMAPI.
+          {{ t('admin.subtitle', { name: currentUser?.name || '' }) }}
         </p>
       </div>
-      <button
-        class="btn-refresh"
-        @click="fetchData"
-        style="display: inline-flex; align-items: center; gap: 6px"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          style="width: 14px; height: 14px"
-        >
-          <polyline points="23 4 23 10 17 10"></polyline>
-          <polyline points="1 20 1 14 7 14"></polyline>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-        </svg>
-        Actualiser
-      </button>
+      <LanguageSwitcher />
     </div>
 
     <!-- Stats -->
@@ -516,10 +709,10 @@ onMounted(fetchData)
       <!-- Card 1: Blue -->
       <div class="kpi-card bg-sky-blue">
         <div class="kpi-content">
-          <span class="kpi-label">Total demandes</span>
+          <span class="kpi-label">{{ t('admin.kpiTotal') }}</span>
           <span class="kpi-value">{{ stats.total }}</span>
           <div class="kpi-trend">
-            <span>{{ stats.enAttente }} en attente</span>
+            <span>{{ t('admin.kpiPendingCount', { count: stats.enAttente }) }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -542,10 +735,10 @@ onMounted(fetchData)
       <!-- Card 2: Orange -->
       <div class="kpi-card bg-orange">
         <div class="kpi-content">
-          <span class="kpi-label">Marques</span>
+          <span class="kpi-label">{{ t('admin.kpiBrands') }}</span>
           <span class="kpi-value">{{ stats.marques }}</span>
           <div class="kpi-trend">
-            <span>Dépôts de marque</span>
+            <span>{{ t('admin.kpiBrandsSub') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -569,10 +762,10 @@ onMounted(fetchData)
       <!-- Card 3: Teal -->
       <div class="kpi-card bg-teal">
         <div class="kpi-content">
-          <span class="kpi-label">Brevets</span>
+          <span class="kpi-label">{{ t('admin.kpiPatents') }}</span>
           <span class="kpi-value">{{ stats.brevets }}</span>
           <div class="kpi-trend">
-            <span>Inventions et brevets</span>
+            <span>{{ t('admin.kpiPatentsSub') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -597,10 +790,10 @@ onMounted(fetchData)
       <!-- Card 4: Purple -->
       <div class="kpi-card bg-purple">
         <div class="kpi-content">
-          <span class="kpi-label">Messages</span>
+          <span class="kpi-label">{{ t('admin.kpiMessages') }}</span>
           <span class="kpi-value">{{ stats.messages }}</span>
           <div class="kpi-trend">
-            <span>Échanges de support</span>
+            <span>{{ t('admin.kpiMessagesSub') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -624,10 +817,10 @@ onMounted(fetchData)
       <!-- Card 5: Green -->
       <div class="kpi-card bg-green">
         <div class="kpi-content">
-          <span class="kpi-label">Croissance</span>
+          <span class="kpi-label">{{ t('admin.kpiGrowth') }}</span>
           <span class="kpi-value">{{ stats.growth }}</span>
           <div class="kpi-trend">
-            <span>Ce mois-ci</span>
+            <span>{{ t('admin.kpiGrowthSub') }}</span>
           </div>
         </div>
         <div class="kpi-icon-box">
@@ -667,7 +860,7 @@ onMounted(fetchData)
             <line x1="12" y1="20" x2="12" y2="4"></line>
             <line x1="6" y1="20" x2="6" y2="14"></line>
           </svg>
-          Tableau de bord
+          {{ t('admin.tabDashboard') }}
         </span>
       </button>
       <button
@@ -688,7 +881,7 @@ onMounted(fetchData)
               d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
             ></path>
           </svg>
-          Dossiers
+          {{ t('admin.tabDossiers') }}
         </span>
       </button>
       <button :class="['tab-btn', { active: activeTab === 'users' }]" @click="activeTab = 'users'">
@@ -705,7 +898,7 @@ onMounted(fetchData)
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
-          Utilisateurs
+          {{ t('admin.tabUsers') }}
         </span>
       </button>
       <button :class="['tab-btn', { active: activeTab === 'map' }]" @click="activeTab = 'map'">
@@ -723,7 +916,7 @@ onMounted(fetchData)
             <line x1="9" y1="3" x2="9" y2="18"></line>
             <line x1="15" y1="6" x2="15" y2="21"></line>
           </svg>
-          Carte Globale
+          {{ t('admin.tabMap') }}
         </span>
       </button>
     </div>
@@ -751,16 +944,16 @@ onMounted(fetchData)
                 <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
                 <polyline points="17 6 23 6 23 12"></polyline>
               </svg>
-              Croissance des Dépôts
+              {{ t('admin.growthChartTitle') }}
             </h3>
             <div class="period-pills">
               <button
-                v-for="p in ['Cette semaine', 'Ce mois-ci', 'Cette année']"
-                :key="p"
-                :class="['period-pill', { active: adminChartPeriod === p }]"
-                @click="adminChartPeriod = p as any"
+                v-for="p in adminPeriodOptions"
+                :key="p.key"
+                :class="['period-pill', { active: adminChartPeriod === p.key }]"
+                @click="adminChartPeriod = p.key"
               >
-                {{ p }}
+                {{ p.label }}
               </button>
             </div>
           </div>
@@ -784,12 +977,12 @@ onMounted(fetchData)
               <circle cx="12" cy="12" r="10"></circle>
               <path d="M12 2a10 10 0 0 1 10 10H12V2z"></path>
             </svg>
-            Répartition des Statuts
+            {{ t('admin.statusDistTitle') }}
           </h3>
           <div class="chart-wrapper" v-if="dossiers.length > 0">
             <Doughnut :data="adminChartData" :options="adminChartOptions" />
           </div>
-          <div v-else class="empty-state">Aucune donnée disponible.</div>
+          <div v-else class="empty-state">{{ t('admin.noData') }}</div>
         </div>
       </div>
 
@@ -821,17 +1014,17 @@ onMounted(fetchData)
                 d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
               ></path>
             </svg>
-            Demandes Récentes
+            {{ t('admin.recentTitle') }}
           </h3>
           <table class="admin-table">
             <thead>
               <tr>
-                <th>Référence</th>
-                <th>Nom</th>
-                <th>Demandeur</th>
-                <th>Statut</th>
-                <th>Date</th>
-                <th>Action</th>
+                <th>{{ t('admin.colRef') }}</th>
+                <th>{{ t('admin.colName') }}</th>
+                <th>{{ t('admin.colApplicant') }}</th>
+                <th>{{ t('admin.colStatus') }}</th>
+                <th>{{ t('admin.colDate') }}</th>
+                <th>{{ t('admin.colAction') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -843,7 +1036,7 @@ onMounted(fetchData)
                 <td>{{ d.user_name }}</td>
                 <td>
                   <span :class="['badge', statusColors[d.status] || 'badge-blue']">{{
-                    d.status
+                    translateStatus(d.status)
                   }}</span>
                 </td>
                 <td>{{ formatDate(d.created_at) }}</td>
@@ -865,12 +1058,12 @@ onMounted(fetchData)
                       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                       <circle cx="12" cy="12" r="3"></circle>
                     </svg>
-                    Voir
+                    {{ t('common.view') }}
                   </button>
                 </td>
               </tr>
               <tr v-if="recentDossiers.length === 0">
-                <td colspan="6" class="empty-state">Aucun dossier récent à afficher.</td>
+                <td colspan="6" class="empty-state">{{ t('admin.noRecentDossiers') }}</td>
               </tr>
             </tbody>
           </table>
@@ -892,33 +1085,29 @@ onMounted(fetchData)
               <line x1="12" y1="20" x2="12" y2="4"></line>
               <line x1="6" y1="20" x2="6" y2="14"></line>
             </svg>
-            Analyse de la Plateforme
+            {{ t('admin.analysisTitle') }}
           </h3>
           <div class="portfolio-analysis">
-            <p class="description">
-              La plateforme OMAPI gère actuellement un volume de
-              <strong>{{ stats.total }} demandes d'enregistrement</strong> et réunit
-              <strong>{{ stats.totalUsers }} utilisateurs actifs</strong>.
-            </p>
+            <p class="description" v-html="t('admin.analysisDesc', { total: stats.total, users: stats.totalUsers })"></p>
             <div class="insights">
               <div class="insight-item">
                 <span class="bullet approved"></span>
                 <span
-                  >Dossiers finalisés (enregistrés/publiés) :
+                  >{{ t('admin.insightExamined') }}
                   <strong class="text-green">{{ dossierDistribution.examined }}</strong></span
                 >
               </div>
               <div class="insight-item">
                 <span class="bullet pending"></span>
                 <span
-                  >Dossiers en cours d'analyse :
+                  >{{ t('admin.insightReviewing') }}
                   <strong class="text-blue">{{ dossierDistribution.reviewing }}</strong></span
                 >
               </div>
               <div class="insight-item">
                 <span class="bullet waiting"></span>
                 <span
-                  >Dossiers en attente d'examen :
+                  >{{ t('admin.insightPending') }}
                   <strong class="text-orange">{{ dossierDistribution.pending }}</strong></span
                 >
               </div>
@@ -939,10 +1128,7 @@ onMounted(fetchData)
                 <line x1="9" y1="18" x2="15" y2="18"></line>
                 <line x1="10" y1="22" x2="14" y2="22"></line>
               </svg>
-              <em
-                >Les statistiques globales et indicateurs de performance sont mis à jour en temps
-                réel à chaque interaction administrative.</em
-              >
+              <em>{{ t('admin.analysisTip') }}</em>
             </div>
           </div>
         </div>
@@ -955,29 +1141,29 @@ onMounted(fetchData)
         <input
           class="search-input"
           v-model="store.searchQuery"
-          placeholder="Rechercher par nom, ID ou demandeur..."
+          :placeholder="t('admin.searchPlaceholder')"
         />
         <select class="filter-select" v-model="filterStatus">
-          <option>Tous</option>
-          <option v-for="s in statusOptions" :key="s">{{ s }}</option>
+          <option value="Tous">{{ t('common.all') }}</option>
+          <option v-for="s in statusOptions" :key="s" :value="s">{{ translateStatus(s) }}</option>
         </select>
       </div>
 
-      <div v-if="loading" class="loading-state">Chargement...</div>
+      <div v-if="loading" class="loading-state">{{ t('common.loading') }}</div>
 
       <div v-else class="table-wrapper">
         <table class="admin-table">
           <thead>
             <tr>
-              <th>Référence</th>
-              <th>Type</th>
-              <th>Nom</th>
-              <th>Demandeur</th>
-              <th>Date</th>
-              <th>Lot</th>
-              <th>Statut actuel</th>
-              <th>Changer le statut</th>
-              <th>Action</th>
+              <th>{{ t('admin.colRef') }}</th>
+              <th>{{ t('admin.colType') }}</th>
+              <th>{{ t('admin.colName') }}</th>
+              <th>{{ t('admin.colApplicant') }}</th>
+              <th>{{ t('admin.colDate') }}</th>
+              <th>{{ t('admin.colBatch') }}</th>
+              <th>{{ t('admin.colCurrentStatus') }}</th>
+              <th>{{ t('admin.colChangeStatus') }}</th>
+              <th>{{ t('admin.colAction') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -986,7 +1172,7 @@ onMounted(fetchData)
                 <strong>{{ d.id }}</strong>
               </td>
               <td>
-                <span class="badge badge-blue">{{ d.type }}</span>
+                <span class="badge badge-blue">{{ translateType(d.type) }}</span>
               </td>
               <td>{{ d.name }}</td>
               <td>
@@ -1005,7 +1191,7 @@ onMounted(fetchData)
               </td>
               <td>
                 <span :class="['badge', statusColors[d.status] || 'badge-blue']">{{
-                  d.status
+                  translateStatus(d.status)
                 }}</span>
               </td>
               <td>
@@ -1014,7 +1200,7 @@ onMounted(fetchData)
                   :value="d.status"
                   @change="updateStatus(d.id, ($event.target as HTMLSelectElement).value)"
                 >
-                  <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
+                  <option v-for="s in statusOptions" :key="s" :value="s">{{ translateStatus(s) }}</option>
                 </select>
               </td>
               <td>
@@ -1035,12 +1221,12 @@ onMounted(fetchData)
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                     <circle cx="12" cy="12" r="3"></circle>
                   </svg>
-                  Voir
+                  {{ t('common.view') }}
                 </button>
               </td>
             </tr>
             <tr v-if="filteredDossiers.length === 0">
-              <td colspan="9" class="empty-state">Aucun dossier trouvé.</td>
+              <td colspan="9" class="empty-state">{{ t('admin.noDossiersFound') }}</td>
             </tr>
           </tbody>
         </table>
@@ -1053,11 +1239,11 @@ onMounted(fetchData)
         <table class="admin-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Nom</th>
-              <th>Email</th>
-              <th>Rôle</th>
-              <th>Date d'inscription</th>
+              <th>{{ t('admin.colUserId') }}</th>
+              <th>{{ t('admin.colName') }}</th>
+              <th>{{ t('admin.colUserEmail') }}</th>
+              <th>{{ t('admin.colUserRole') }}</th>
+              <th>{{ t('admin.colUserCreated') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -1067,7 +1253,7 @@ onMounted(fetchData)
               <td>{{ u.email }}</td>
               <td>
                 <span :class="['badge', u.role === 'admin' ? 'badge-purple' : 'badge-blue']">{{
-                  u.role
+                  translateRole(u.role)
                 }}</span>
               </td>
               <td>{{ formatDate(u.created_at) }}</td>
@@ -1115,11 +1301,10 @@ onMounted(fetchData)
             <line x1="9" y1="3" x2="9" y2="18"></line>
             <line x1="15" y1="6" x2="15" y2="21"></line>
           </svg>
-          Cartographie Nationale des Demandes de Marques (GPS)
+          {{ t('admin.mapTitle') }}
         </h2>
         <p style="font-size: 0.9rem; color: #64748b; margin-bottom: 20px">
-          Cette carte interactive montre les emplacements géographiques précis depuis lesquels les
-          demandes de dépôts ont été soumises. Les repères sont colorés selon leur statut.
+          {{ t('admin.mapDesc') }}
         </p>
 
         <div
@@ -1128,99 +1313,153 @@ onMounted(fetchData)
             height: 520px;
             border-radius: 12px;
             border: 1px solid #e2e8f0;
+            background: #aad3df;
             overflow: hidden;
             z-index: 1;
           "
         ></div>
 
-        <div
-          class="map-legend"
-          style="
-            display: flex;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin-top: 20px;
-            padding: 16px;
-            background: #f8fafc;
-            border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #475569;
-          "
-        >
-          <div style="display: flex; align-items: center; gap: 8px">
-            <span
-              style="
-                width: 12px;
-                height: 12px;
-                background: #ea580c;
-                border-radius: 50%;
-                border: 1px solid white;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-                display: inline-block;
-              "
-            ></span>
-            En attente
+        <div class="map-legend">
+          <button
+            type="button"
+            :class="['legend-filter-btn', { active: mapStatusFilter === 'all' }]"
+            @click="toggleMapStatusFilter('all')"
+          >
+            <span>{{ t('admin.mapLegendAll') }}</span>
+            <span class="legend-count">{{ locatedDossiers.length }}</span>
+          </button>
+
+          <button
+            type="button"
+            :class="['legend-filter-btn', 'legend-new-btn', { active: mapStatusFilter === 'new' }]"
+            @click="toggleMapStatusFilter('new')"
+          >
+            <span class="legend-dot" style="background: #ef4444"></span>
+            <span>{{ t('admin.mapLegendNew') }}</span>
+            <span class="legend-count">{{ newLocatedCount }}</span>
+          </button>
+
+          <button
+            v-for="item in mapLegendItems"
+            :key="item.key"
+            type="button"
+            :class="['legend-filter-btn', { active: mapStatusFilter === item.key }]"
+            @click="toggleMapStatusFilter(item.key)"
+          >
+            <span class="legend-dot" :style="{ background: item.color }"></span>
+            <span>{{ item.label }}</span>
+            <span class="legend-count">{{ item.count }}</span>
+          </button>
+
+          <div class="map-realtime-note">
+            {{ t('admin.mapRealtimeNote') }}
           </div>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <span
-              style="
-                width: 12px;
-                height: 12px;
-                background: #0284c7;
-                border-radius: 50%;
-                border: 1px solid white;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-                display: inline-block;
-              "
-            ></span>
-            En cours d'examen
+        </div>
+
+        <!-- Map Demands History Menu -->
+        <div class="map-history-panel">
+          <div class="map-history-header">
+            <div>
+              <h3>{{ t('admin.mapHistoryTitle') }}</h3>
+              <p>{{ t('admin.mapHistorySubtitle') }}</p>
+            </div>
+            <div class="map-history-controls">
+              <button
+                type="button"
+                class="history-sort-btn"
+                @click="mapHistorySort = mapHistorySort === 'desc' ? 'asc' : 'desc'"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  style="width: 14px; height: 14px"
+                >
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <polyline
+                    :points="mapHistorySort === 'desc' ? '19 12 12 19 5 12' : '5 12 12 5 19 12'"
+                  ></polyline>
+                </svg>
+                <span>{{
+                  mapHistorySort === 'desc' ? t('admin.mapSortNewest') : t('admin.mapSortOldest')
+                }}</span>
+              </button>
+            </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <span
-              style="
-                width: 12px;
-                height: 12px;
-                background: #0f766e;
-                border-radius: 50%;
-                border: 1px solid white;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-                display: inline-block;
-              "
-            ></span>
-            Publié
+
+          <div v-if="filteredLocatedDossiers.length === 0" class="map-history-empty">
+            {{ t('admin.mapHistoryEmpty') }}
           </div>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <span
-              style="
-                width: 12px;
-                height: 12px;
-                background: #16a34a;
-                border-radius: 50%;
-                border: 1px solid white;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-                display: inline-block;
-              "
-            ></span>
-            Enregistré
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px">
-            <span
-              style="
-                width: 12px;
-                height: 12px;
-                background: #dc2626;
-                border-radius: 50%;
-                border: 1px solid white;
-                box-shadow: 0 0 2px rgba(0, 0, 0, 0.3);
-                display: inline-block;
-              "
-            ></span>
-            Rejeté
-          </div>
-          <div style="margin-left: auto; color: #94a3b8; font-style: italic; font-weight: normal">
-            Affichage en temps réel basé sur la géolocalisation HTML5.
+
+          <div v-else class="map-history-list">
+            <div
+              v-for="d in filteredLocatedDossiers"
+              :key="d.id"
+              :class="[
+                'map-history-item',
+                { 'is-new': isNewDossier(d), selected: selectedMapDossierId === d.id },
+              ]"
+              role="button"
+              tabindex="0"
+              @click="focusDossierOnMap(d)"
+              @keydown.enter.prevent="focusDossierOnMap(d)"
+            >
+              <div class="history-item-main">
+                <span
+                  class="history-dot"
+                  :style="{ background: getMapStatusColor(d.status) }"
+                ></span>
+                <div class="history-item-info">
+                  <div class="history-item-top">
+                    <strong class="history-name">{{ d.name }}</strong>
+                    <span class="history-ref">{{ d.id }}</span>
+                    <span :class="['status-badge', statusColors[d.status] || 'badge-blue']">
+                      {{ translateStatus(d.status) }}
+                    </span>
+                    <span v-if="isNewDossier(d)" class="history-new-badge">
+                      {{ t('admin.mapHistoryNewBadge') }}
+                    </span>
+                  </div>
+                  <div class="history-item-meta">
+                    <span>{{ d.user_name }} ({{ d.user_email }})</span>
+                    <span>•</span>
+                    <span>{{ formatDateLocale(d.created_at) }}</span>
+                    <span>•</span>
+                    <span class="history-coords">
+                      {{ Number(d.lat).toFixed(4) }}, {{ Number(d.lng).toFixed(4) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="history-item-actions">
+                <span class="history-locate-pill">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    style="width: 13px; height: 13px"
+                  >
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  {{ t('admin.mapHistoryLocate') }}
+                </span>
+                <button
+                  type="button"
+                  class="history-open-btn"
+                  @click.stop="router.push(`/portal/dossiers/${d.id}`)"
+                >
+                  {{ t('admin.mapPopupOpen') }}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1279,21 +1518,6 @@ onMounted(fetchData)
 .subtitle {
   color: #64748b;
   margin: 0;
-}
-
-.btn-refresh {
-  background: #0099cc;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  transition: all 0.2s;
-}
-
-.btn-refresh:hover {
-  background: #007aa3;
 }
 
 /* Stats */
@@ -1786,5 +2010,302 @@ onMounted(fetchData)
   background: #0088cc;
   border-color: #0088cc;
   color: #fff;
+}
+
+/* Interactive Map Legend & History Menu */
+.map-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 14px 16px;
+  background: #f8fafc;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.legend-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.legend-filter-btn:hover {
+  border-color: #0088cc;
+  color: #0a3a6a;
+  background: #f0f9ff;
+}
+
+.legend-filter-btn.active {
+  background: #0a3a6a;
+  border-color: #0a3a6a;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(10, 58, 106, 0.2);
+}
+
+.legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.legend-filter-btn.active .legend-count {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.map-realtime-note {
+  margin-left: auto;
+  color: #94a3b8;
+  font-style: italic;
+  font-size: 0.82rem;
+}
+
+.map-history-panel {
+  margin-top: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.map-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.map-history-header h3 {
+  margin: 0 0 3px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.map-history-header p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.history-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.history-sort-btn:hover {
+  border-color: #0088cc;
+  color: #0088cc;
+}
+
+.map-history-empty {
+  padding: 28px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+.map-history-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.map-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-left-color 0.15s ease;
+  border-left: 3px solid transparent;
+}
+
+.map-history-item:last-child {
+  border-bottom: none;
+}
+
+.map-history-item:hover {
+  background: #f8fafc;
+}
+
+.map-history-item.is-new {
+  background: #fef2f2;
+  border-left-color: #ef4444;
+}
+
+.map-history-item.is-new:hover {
+  background: #fee2e2;
+}
+
+.map-history-item.selected {
+  background: #eff6ff;
+  border-left-color: #0088cc;
+}
+
+.map-history-item.is-new.selected {
+  background: #fee2e2;
+  border-left-color: #dc2626;
+}
+
+.history-new-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+:deep(#admin-global-map.leaflet-container) {
+  background: #aad3df;
+}
+
+:deep(#admin-global-map .leaflet-control-attribution) {
+  display: none !important;
+}
+
+.history-item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.history-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+.history-item-info {
+  min-width: 0;
+}
+
+.history-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.history-name {
+  color: #0f172a;
+  font-size: 0.92rem;
+}
+
+.history-ref {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.history-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 0.79rem;
+  color: #64748b;
+}
+
+.history-coords {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #475569;
+}
+
+.history-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.history-locate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #0284c7;
+  background: #e0f2fe;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+
+.history-open-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.history-open-btn:hover {
+  border-color: #0a3a6a;
+  color: #0a3a6a;
+  background: #f8fafc;
 }
 </style>

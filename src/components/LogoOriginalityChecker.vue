@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, watch, nextTick } from 'vue'
 import axios from 'axios'
+import { usePortalI18n } from '../composables/usePortalI18n'
+
+const { t } = usePortalI18n()
 
 const props = defineProps<{
   brandName: string
@@ -49,7 +52,7 @@ function animateScore(targetScore: number) {
 
 const checkLogoOriginality = async () => {
   if (!props.brandLogo) {
-    error.value = 'Veuillez d\'abord joindre une image de logo.'
+    error.value = t('logoCheck.errNoLogo')
     return
   }
 
@@ -61,7 +64,7 @@ const checkLogoOriginality = async () => {
 
   try {
     const response = await axios.post('http://localhost:3000/api/trademarks/check-logo-originality', {
-      brandName: props.brandName || 'Marque sans nom',
+      brandName: props.brandName || t('logoCheck.unnamed'),
       brandDescription: props.brandDescription || '',
       brandLogo: props.brandLogo,
     })
@@ -83,7 +86,7 @@ const checkLogoOriginality = async () => {
     setTimeout(() => animateScore(response.data.visualOriginalityScore), 80)
   } catch (err: any) {
     console.error(err)
-    error.value = err.response?.data?.message || 'Erreur lors de l\'analyse visuelle du logo.'
+    error.value = err.response?.data?.message || t('logoCheck.errAnalyze')
     emit('report', null)
   } finally {
     loading.value = false
@@ -107,9 +110,9 @@ const getScoreColor = (val: number) => {
 }
 
 const getScoreLabel = (val: number) => {
-  if (val >= 80) return 'Logo original'
-  if (val >= 50) return 'Similitudes détectées'
-  return 'Risque visuel élevé'
+  if (val >= 80) return t('logoCheck.scoreHigh')
+  if (val >= 50) return t('logoCheck.scoreMed')
+  return t('logoCheck.scoreLow')
 }
 
 const getScoreClass = (val: number) => {
@@ -119,8 +122,8 @@ const getScoreClass = (val: number) => {
 }
 
 const getConflictSourceLabel = (source: string) => {
-  if (source === 'local') return 'Marque locale OMAPI'
-  if (source === 'célèbre') return 'Marque internationale'
+  if (source === 'local') return t('logoCheck.sourceLocal')
+  if (source === 'célèbre') return t('logoCheck.sourceIntl')
   return ''
 }
 </script>
@@ -134,7 +137,7 @@ const getConflictSourceLabel = (source: string) => {
           <span class="ai-spark" style="display: flex; align-items: center; justify-content: center;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; color: #7c3aed;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
           </span>
-          IA — Analyse visuelle du logo
+          {{ t('logoCheck.chip') }}
         </div>
         <button
           type="button"
@@ -149,15 +152,15 @@ const getConflictSourceLabel = (source: string) => {
           <span v-else style="display: inline-flex; align-items: center; justify-content: center;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
           </span>
-          <span>Analyser le logo</span>
+          <span>{{ t('logoCheck.btnAnalyze') }}</span>
         </button>
       </div>
 
       <p class="hint-text" v-if="!brandLogo">
-        Joignez une image pour comparer votre logo aux marques célèbres et aux dossiers déjà déposés.
+        {{ t('logoCheck.hintEmpty') }}
       </p>
       <p class="hint-text" v-else-if="score === null && !loading">
-        Compare votre logo à la bibliothèque OMAPI (marques internationales + dossiers locaux).
+        {{ t('logoCheck.hintReady') }}
       </p>
     </div>
 
@@ -175,16 +178,16 @@ const getConflictSourceLabel = (source: string) => {
           <div class="pulse-bar line-2"></div>
         </div>
       </div>
-      <p class="loading-msg">L'IA compare votre logo à {{ totalKnownLogos || '100+' }} références visuelles…</p>
+      <p class="loading-msg">{{ t('logoCheck.loading', { count: totalKnownLogos || '100+' }) }}</p>
     </div>
 
     <div v-else-if="score !== null" class="results-panel">
       <div class="results-top">
         <div>
-          <h4 class="panel-title">Originalité visuelle</h4>
+          <h4 class="panel-title">{{ t('logoCheck.title') }}</h4>
           <p class="meta-text">
-            Comparé à {{ totalKnownLogos }} logos référencés
-            <span v-if="localLogosCount"> (dont {{ localLogosCount }} local{{ localLogosCount > 1 ? 'aux' : '' }})</span>
+            {{ t('logoCheck.compared', { count: totalKnownLogos }) }}
+            <span v-if="localLogosCount">{{ localLogosCount > 1 ? t('logoCheck.localCountPlural', { count: localLogosCount }) : t('logoCheck.localCount', { count: localLogosCount }) }}</span>
           </p>
         </div>
         <span class="badge-status" :class="getScoreClass(score)">{{ getScoreLabel(score) }}</span>
@@ -202,7 +205,7 @@ const getConflictSourceLabel = (source: string) => {
               :stroke-dashoffset="animatedDashoffset"
             />
             <text class="gauge-num" x="50" y="52">{{ animatedScore }}%</text>
-            <text class="gauge-lbl" x="50" y="68">Visuel</text>
+            <text class="gauge-lbl" x="50" y="68">{{ t('logoCheck.visual') }}</text>
           </svg>
         </div>
         <div class="explanation-box">
@@ -215,10 +218,10 @@ const getConflictSourceLabel = (source: string) => {
           <span class="status-badge" :class="logoAnalysis.hasVisualConflict ? 'warn' : 'success'" style="display: inline-flex; align-items: center; gap: 6px;">
             <svg v-if="logoAnalysis.hasVisualConflict" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
             <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-            <span>{{ logoAnalysis.hasVisualConflict ? 'Ressemblance détectée' : 'Aucun conflit majeur' }}</span>
+            <span>{{ logoAnalysis.hasVisualConflict ? t('logoCheck.conflictWarn') : t('logoCheck.conflictOk') }}</span>
           </span>
           <span v-if="logoAnalysis.visualScorePenalty > 0" class="penalty-badge">
-            −{{ logoAnalysis.visualScorePenalty }}% sur le score global
+            {{ t('logoCheck.penaltyNote', { pct: logoAnalysis.visualScorePenalty }) }}
           </span>
           <span v-if="logoAnalysis.conflictingBrand" class="conflict-brand" style="display: inline-flex; align-items: center; gap: 4px;">
             <svg v-if="logoAnalysis.conflictSource === 'local'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; vertical-align: middle;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -229,7 +232,7 @@ const getConflictSourceLabel = (source: string) => {
         </div>
         <p class="detail-text">{{ logoAnalysis.conflictDetails }}</p>
         <p v-if="logoAnalysis.logoDescription" class="logo-desc">
-          <strong>Description IA :</strong> {{ logoAnalysis.logoDescription }}
+          <strong>{{ t('logoCheck.aiDesc') }}</strong> {{ logoAnalysis.logoDescription }}
         </p>
       </div>
     </div>

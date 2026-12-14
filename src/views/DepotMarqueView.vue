@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApplicationStore } from '../stores/applicationStore'
+import { usePortalI18n } from '../composables/usePortalI18n'
 import OriginalityChecker from '../components/OriginalityChecker.vue'
 import LogoOriginalityChecker from '../components/LogoOriginalityChecker.vue'
 
 const store = useApplicationStore()
 const router = useRouter()
+const { t, translateType, getNiceClassName } = usePortalI18n()
 
 const validationError = ref('')
 const submitted = ref(false)
@@ -63,34 +65,34 @@ const validateStep = async (): Promise<boolean> => {
 
   if (store.currentStep === 1) {
     if (!store.applicant.name.trim()) {
-      validationError.value = 'Le nom complet est obligatoire.'
+      validationError.value = t('depot.errNameReq')
       return false
     }
     if (!store.applicant.email.trim() || !store.applicant.email.includes('@')) {
-      validationError.value = 'Veuillez saisir une adresse email valide.'
+      validationError.value = t('depot.errEmailInvalid')
       return false
     }
 
     // Phone validation: must contain only digits, space, +, -, (, ) and at least 5 digits
     const rawPhone = store.applicant.phone.trim()
     if (!rawPhone) {
-      validationError.value = 'Le numéro de téléphone est obligatoire.'
+      validationError.value = t('depot.errPhoneReq')
       return false
     }
     const phonePattern = /^[0-9\s+\-()]+$/
     if (!phonePattern.test(rawPhone)) {
-      validationError.value = 'Le numéro de téléphone doit contenir uniquement des chiffres.'
+      validationError.value = t('depot.errPhoneDigits')
       return false
     }
     const digitsCount = rawPhone.replace(/\D/g, '').length
     if (digitsCount < 5) {
-      validationError.value = 'Veuillez entrer un numéro de téléphone valide.'
+      validationError.value = t('depot.errPhoneInvalid')
       return false
     }
 
     const addressStr = store.applicant.address.trim()
     if (!addressStr) {
-      validationError.value = "L'adresse complète est obligatoire."
+      validationError.value = t('depot.errAddrReq')
       return false
     }
 
@@ -111,8 +113,7 @@ const validateStep = async (): Promise<boolean> => {
               `[SUCCESS] Verified real address: "${addressStr}" -> (${store.applicant.lat}, ${store.applicant.lng})`,
             )
           } else {
-            validationError.value =
-              "L'adresse complète saisie n'est pas reconnue ou n'a pas pu être géolocalisée. Veuillez entrer une adresse réelle (ex: Lot 123, Antananarivo, Madagascar)."
+            validationError.value = t('depot.errAddrGeo')
             return false
           }
         } else {
@@ -131,23 +132,22 @@ const validateStep = async (): Promise<boolean> => {
 
   if (store.currentStep === 2) {
     if (!store.brand.name.trim()) {
-      validationError.value = 'Le nom de la marque est obligatoire.'
+      validationError.value = t('depot.errBrandReq')
       return false
     }
     if (!store.brand.originalityReport) {
-      validationError.value =
-        "Veuillez effectuer l'analyse d'originalité et de conformité de votre marque avant de continuer."
+      validationError.value = t('depot.errOriginalityReq')
       return false
     }
     if (needsLogo() && store.brand.logo && !hasLogoAnalysis()) {
-      validationError.value = "Veuillez lancer l'analyse IA du logo avant de continuer."
+      validationError.value = t('depot.errLogoReq')
       return false
     }
   }
 
   if (store.currentStep === 3) {
     if (store.classification.selectedClasses.length === 0) {
-      validationError.value = 'Veuillez sélectionner au moins une classe de Nice.'
+      validationError.value = t('depot.errClassReq')
       return false
     }
   }
@@ -186,19 +186,19 @@ const handleSubmit = async () => {
       router.push('/portal/dashboard')
     }, 2500)
   } else {
-    validationError.value = 'Erreur lors de la soumission. Vérifiez votre connexion et réessayez.'
+    validationError.value = t('depot.errSubmit')
   }
 }
 
-const niceClasses = [
-  { id: 1, name: 'Produits chimiques' },
-  { id: 3, name: 'Cosmétiques et parfums' },
-  { id: 9, name: 'Appareils scientifiques et logiciels' },
-  { id: 25, name: 'Vêtements et chaussures' },
-  { id: 35, name: 'Publicité et gestion des affaires' },
-  { id: 41, name: 'Éducation et divertissement' },
-  { id: 42, name: 'Services scientifiques et technologiques' },
-]
+const niceClasses = computed(() => [
+  { id: 1, name: getNiceClassName(1) },
+  { id: 3, name: getNiceClassName(3) },
+  { id: 9, name: getNiceClassName(9) },
+  { id: 25, name: getNiceClassName(25) },
+  { id: 35, name: getNiceClassName(35) },
+  { id: 41, name: getNiceClassName(41) },
+  { id: 42, name: getNiceClassName(42) },
+])
 
 const toggleClass = (id: number) => {
   const index = store.classification.selectedClasses.indexOf(id)
@@ -217,7 +217,7 @@ const toggleBatchMode = () => {
 
 const handleAddToBatch = () => {
   if (!store.brand.name.trim()) {
-    validationError.value = 'Le nom de la marque est obligatoire pour ajouter au lot.'
+    validationError.value = t('depot.errBatchName')
     return
   }
   store.addToBatch()
@@ -231,7 +231,7 @@ const handleRemoveFromBatch = (id: string) => {
 
 const handleBatchSubmit = async () => {
   if (store.batchBrands.length === 0) {
-    validationError.value = 'Aucune marque dans le lot à soumettre.'
+    validationError.value = t('depot.errBatchEmpty')
     return
   }
 
@@ -246,7 +246,7 @@ const handleBatchSubmit = async () => {
       router.push('/portal/dossiers')
     }, 2000)
   } else {
-    validationError.value = 'Erreur lors de la soumission du lot. Veuillez réessayer.'
+    validationError.value = t('depot.errBatchSubmit')
   }
 
   isSubmitting.value = false
@@ -256,8 +256,8 @@ const handleBatchSubmit = async () => {
 <template>
   <div class="wizard-view">
     <div class="header-section mb-30">
-      <h1 class="page-title text-blue">Nouveau Dépôt de Marque</h1>
-      <p class="text-light-grey">Suivez les étapes pour enregistrer votre marque à l'OMAPI.</p>
+      <h1 class="page-title text-blue">{{ t('depot.title') }}</h1>
+      <p class="text-light-grey">{{ t('depot.subtitle') }}</p>
     </div>
 
     <!-- Stepper Indicator -->
@@ -267,7 +267,7 @@ const handleBatchSubmit = async () => {
         :class="{ active: store.currentStep === 1, completed: store.currentStep > 1 }"
       >
         <div class="step-circle">1</div>
-        <div class="step-label">Identité</div>
+        <div class="step-label">{{ t('depot.step1') }}</div>
       </div>
       <div class="step-line"></div>
       <div
@@ -275,7 +275,7 @@ const handleBatchSubmit = async () => {
         :class="{ active: store.currentStep === 2, completed: store.currentStep > 2 }"
       >
         <div class="step-circle">2</div>
-        <div class="step-label">La Marque</div>
+        <div class="step-label">{{ t('depot.step2') }}</div>
       </div>
       <div class="step-line"></div>
       <div
@@ -283,7 +283,7 @@ const handleBatchSubmit = async () => {
         :class="{ active: store.currentStep === 3, completed: store.currentStep > 3 }"
       >
         <div class="step-circle">3</div>
-        <div class="step-label">Classification</div>
+        <div class="step-label">{{ t('depot.step3') }}</div>
       </div>
       <div class="step-line"></div>
       <div
@@ -291,7 +291,7 @@ const handleBatchSubmit = async () => {
         :class="{ active: store.currentStep === 4, completed: store.currentStep > 4 }"
       >
         <div class="step-circle">4</div>
-        <div class="step-label">Récapitulatif</div>
+        <div class="step-label">{{ t('depot.step4') }}</div>
       </div>
     </div>
 
@@ -299,41 +299,41 @@ const handleBatchSubmit = async () => {
     <div class="wizard-content glass">
       <!-- ÉTAPE 1: IDENTITÉ -->
       <div v-if="store.currentStep === 1" class="step-content fade-in">
-        <h2 class="step-title">Informations sur le déposant</h2>
+        <h2 class="step-title">{{ t('depot.applicantTitle') }}</h2>
         <div class="form-grid">
           <div class="form-group">
-            <label>Type de déposant</label>
+            <label>{{ t('depot.applicantType') }}</label>
             <select v-model="store.applicant.type">
-              <option>Personne physique</option>
-              <option>Personne morale (Société)</option>
+              <option value="Personne physique">{{ t('depot.personPhysical') }}</option>
+              <option value="Personne morale (Société)">{{ t('depot.personMoral') }}</option>
             </select>
           </div>
           <div class="form-group">
-            <label>Nom complet / Dénomination sociale</label>
-            <input type="text" v-model="store.applicant.name" placeholder="Ex: Jean Dupont" />
+            <label>{{ t('depot.fullName') }}</label>
+            <input type="text" v-model="store.applicant.name" :placeholder="t('depot.fullNamePh')" />
           </div>
           <div class="form-group">
-            <label>Email</label>
+            <label>{{ t('depot.email') }}</label>
             <input
               type="email"
               v-model="store.applicant.email"
-              placeholder="Ex: contact@entreprise.com"
+              :placeholder="t('depot.emailPh')"
             />
           </div>
           <div class="form-group">
-            <label>Téléphone</label>
+            <label>{{ t('depot.phone') }}</label>
             <input
               type="text"
               v-model="store.applicant.phone"
-              placeholder="Ex: +261 34 00 000 00"
+              :placeholder="t('depot.phonePh')"
             />
           </div>
           <div class="form-group full-width">
-            <label>Adresse complète</label>
+            <label>{{ t('depot.address') }}</label>
             <input
               type="text"
               v-model="store.applicant.address"
-              placeholder="Ex: Lot 123, Quartier, Antananarivo"
+              :placeholder="t('depot.addressPh')"
               @input="store.applicant.lat = null; store.applicant.lng = null"
             />
             <small
@@ -353,10 +353,12 @@ const handleBatchSubmit = async () => {
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                 <polyline points="22 4 12 14.01 9 11.01"></polyline>
               </svg>
-              <span
-                >Adresse validée et géolocalisée (${store.applicant.lat.toFixed(6)},
-                ${store.applicant.lng.toFixed(6)})</span
-              >
+              <span>{{
+                t('depot.addressVerified', {
+                  lat: store.applicant.lat.toFixed(6),
+                  lng: store.applicant.lng.toFixed(6),
+                })
+              }}</span>
             </small>
           </div>
         </div>
@@ -364,14 +366,14 @@ const handleBatchSubmit = async () => {
 
       <!-- ÉTAPE 2: LA MARQUE -->
       <div v-if="store.currentStep === 2" class="step-content fade-in">
-        <h2 class="step-title">Détails de la Marque</h2>
+        <h2 class="step-title">{{ t('depot.brandTitle') }}</h2>
         <div class="form-grid">
           <div class="form-group full-width">
-            <label>Nom de la marque</label>
+            <label>{{ t('depot.brandName') }}</label>
             <input
               type="text"
               v-model="store.brand.name"
-              placeholder="Saisissez le nom de la marque"
+              :placeholder="t('depot.brandNamePh')"
             />
             <OriginalityChecker
               :brand-name="store.brand.name"
@@ -382,26 +384,26 @@ const handleBatchSubmit = async () => {
             />
           </div>
           <div class="form-group">
-            <label>Type de Marque</label>
+            <label>{{ t('depot.brandType') }}</label>
             <select v-model="store.brand.type">
-              <option>Marque verbale</option>
-              <option>Marque figurative (Logo seul)</option>
-              <option>Marque semi-figurative (Logo + Nom)</option>
+              <option value="Marque verbale">{{ t('depot.typeVerbal') }}</option>
+              <option value="Marque figurative (Logo seul)">{{ t('depot.typeFigurative') }}</option>
+              <option value="Marque semi-figurative (Logo + Nom)">{{ t('depot.typeSemiFigurative') }}</option>
             </select>
           </div>
           <div class="form-group">
-            <label>Couleurs revendiquées (Optionnel)</label>
-            <input type="text" v-model="store.brand.colors" placeholder="Ex: Rouge et Noir" />
+            <label>{{ t('depot.colors') }}</label>
+            <input type="text" v-model="store.brand.colors" :placeholder="t('depot.colorsPh')" />
           </div>
           <div class="form-group full-width">
             <label
-              >Description de la marque
-              <span style="color: #94a3b8; font-weight: 400">(Optionnel)</span></label
+              >{{ t('depot.description') }}
+              <span style="color: #94a3b8; font-weight: 400">({{ t('common.optional') }})</span></label
             >
             <textarea
               v-model="store.brand.description"
               rows="4"
-              placeholder="Décrivez votre marque : son histoire, ses valeurs, son secteur d'activité, ce qu'elle représente..."
+              :placeholder="t('depot.descriptionPh')"
               class="brand-description-textarea"
             ></textarea>
           </div>
@@ -409,7 +411,7 @@ const handleBatchSubmit = async () => {
             class="form-group full-width upload-section"
             v-if="store.brand.type !== 'Marque verbale'"
           >
-            <label>Joindre le Logo (Image JPG ou PNG)</label>
+            <label>{{ t('depot.attachLogo') }}</label>
             <div class="upload-box" @click="fileInput?.click()">
               <input
                 type="file"
@@ -441,7 +443,7 @@ const handleBatchSubmit = async () => {
                     ></path>
                   </svg>
                 </span>
-                <p>Envoi en cours...</p>
+                <p>{{ t('depot.uploading') }}</p>
               </div>
               <div v-else-if="!store.brand.logo" class="upload-placeholder">
                 <span class="upload-icon">
@@ -459,7 +461,7 @@ const handleBatchSubmit = async () => {
                     <line x1="12" y1="3" x2="12" y2="15"></line>
                   </svg>
                 </span>
-                <p>Cliquez pour parcourir le fichier</p>
+                <p>{{ t('depot.clickBrowse') }}</p>
               </div>
               <div class="upload-preview" v-else>
                 <img :src="store.brand.logo" alt="Logo preview" />
@@ -485,7 +487,7 @@ const handleBatchSubmit = async () => {
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                     <polyline points="22 4 12 14.01 9 11.01"></polyline>
                   </svg>
-                  <span>Fichier uploadé — Cliquez pour modifier</span>
+                  <span>{{ t('depot.uploadedModify') }}</span>
                 </p>
               </div>
             </div>
@@ -503,9 +505,9 @@ const handleBatchSubmit = async () => {
 
       <!-- ÉTAPE 3: CLASSIFICATION -->
       <div v-if="store.currentStep === 3" class="step-content fade-in">
-        <h2 class="step-title">Classification de Nice</h2>
+        <h2 class="step-title">{{ t('depot.niceTitle') }}</h2>
         <p class="mb-20 text-sm">
-          Sélectionnez les classes de produits ou services correspondant à votre activité.
+          {{ t('depot.niceDesc') }}
         </p>
 
         <div class="classes-grid">
@@ -518,7 +520,7 @@ const handleBatchSubmit = async () => {
             ]"
             @click="toggleClass(c.id)"
           >
-            <div class="class-number">Classe {{ c.id }}</div>
+            <div class="class-number">{{ t('detail.classPrefix') }} {{ c.id }}</div>
             <div class="class-name">{{ c.name }}</div>
             <div
               class="check-icon"
@@ -543,24 +545,24 @@ const handleBatchSubmit = async () => {
 
       <!-- ÉTAPE 4: RÉCAPITULATIF -->
       <div v-if="store.currentStep === 4" class="step-content fade-in">
-        <h2 class="step-title">Récapitulatif de la demande</h2>
+        <h2 class="step-title">{{ t('depot.summaryTitle') }}</h2>
 
         <div class="summary-section">
-          <h3>Identité</h3>
+          <h3>{{ t('depot.step1') }}</h3>
           <p>
-            <strong>Nom:</strong> {{ store.applicant.name || 'Non renseigné' }} ({{
-              store.applicant.type
+            <strong>{{ t('depot.summaryName') }}</strong> {{ store.applicant.name || t('common.notProvided') }} ({{
+              translateType(store.applicant.type)
             }})
           </p>
-          <p><strong>Contact:</strong> {{ store.applicant.email }} | {{ store.applicant.phone }}</p>
+          <p><strong>{{ t('depot.summaryContact') }}</strong> {{ store.applicant.email }} | {{ store.applicant.phone }}</p>
         </div>
 
         <div class="summary-section">
-          <h3>La Marque</h3>
-          <p><strong>Nom:</strong> {{ store.brand.name || 'Non renseigné' }}</p>
-          <p><strong>Type:</strong> {{ store.brand.type }}</p>
+          <h3>{{ t('depot.step2') }}</h3>
+          <p><strong>{{ t('depot.summaryName') }}</strong> {{ store.brand.name || t('common.notProvided') }}</p>
+          <p><strong>{{ t('depot.summaryType') }}</strong> {{ translateType(store.brand.type) }}</p>
           <div v-if="store.brand.logo" class="mt-10">
-            <strong>Logo:</strong><br />
+            <strong>{{ t('depot.summaryLogo') }}</strong><br />
             <img
               :src="store.brand.logo"
               style="max-height: 100px; border-radius: 8px; margin-top: 10px"
@@ -571,7 +573,7 @@ const handleBatchSubmit = async () => {
             v-if="store.brand.logoOriginalityReport || store.brand.originalityReport?.logoAnalysis"
             class="mt-10 logo-summary"
           >
-            <strong>Analyse visuelle IA :</strong>
+            <strong>{{ t('depot.summaryVisualAi') }}</strong>
             <span
               :class="[
                 'logo-score-pill',
@@ -583,9 +585,12 @@ const handleBatchSubmit = async () => {
               ]"
             >
               {{
-                store.brand.logoOriginalityReport?.visualOriginalityScore ??
-                100 - (store.brand.originalityReport?.logoAnalysis?.visualScorePenalty || 0)
-              }}% original
+                t('depot.summaryOriginalPct', {
+                  pct:
+                    store.brand.logoOriginalityReport?.visualOriginalityScore ??
+                    100 - (store.brand.originalityReport?.logoAnalysis?.visualScorePenalty || 0),
+                })
+              }}
             </span>
             <p class="logo-summary-text">
               {{
@@ -597,16 +602,15 @@ const handleBatchSubmit = async () => {
         </div>
 
         <div class="summary-section">
-          <h3>Classes ({{ store.classification.selectedClasses.length }})</h3>
+          <h3>{{ t('depot.summaryClasses', { count: store.classification.selectedClasses.length }) }}</h3>
           <ul class="styled-list">
-            <li v-for="id in store.classification.selectedClasses" :key="id">Classe {{ id }}</li>
+            <li v-for="id in store.classification.selectedClasses" :key="id">{{ t('detail.classPrefix') }} {{ id }}</li>
           </ul>
         </div>
 
         <div class="summary-box glass-dark">
           <p>
-            En soumettant cette demande, vous certifiez que les informations sont exactes. Une taxe
-            de dépôt devra être réglée à l'OMAPI pour lancer l'examen.
+            {{ t('depot.summaryCertify') }}
           </p>
         </div>
 
@@ -629,18 +633,18 @@ const handleBatchSubmit = async () => {
               <line x1="12" y1="8" x2="12" y2="16"></line>
               <line x1="8" y1="12" x2="16" y2="12"></line>
             </svg>
-            <span>Mode Lot Multiple</span>
+            <span>{{ t('depot.batchModeToggle') }}</span>
           </button>
           <span v-if="store.isBatchMode" class="batch-count-badge"
-            >{{ store.batchBrands.length }} marque(s)</span
+            >{{ t('depot.batchCount', { count: store.batchBrands.length }) }}</span
           >
         </div>
 
         <!-- Batch Panel (visible in batch mode) -->
         <div v-if="store.isBatchMode" class="batch-panel mb-30">
           <div class="batch-panel-header">
-            <h3 class="batch-panel-title">Marques dans le lot</h3>
-            <p class="batch-panel-subtitle">Ajoutez des marques à soumettre en une seule fois</p>
+            <h3 class="batch-panel-title">{{ t('depot.batchPanelTitle') }}</h3>
+            <p class="batch-panel-subtitle">{{ t('depot.batchPanelSub') }}</p>
           </div>
           <div v-if="store.batchBrands.length === 0" class="batch-empty">
             <svg
@@ -657,14 +661,14 @@ const handleBatchSubmit = async () => {
               <line x1="8" y1="12" x2="16" y2="12"></line>
             </svg>
             <p>
-              Aucune marque dans le lot. Cliquez sur "Ajouter au lot" pour ajouter cette marque.
+              {{ t('depot.batchEmpty') }}
             </p>
           </div>
           <div v-else class="batch-list">
             <div v-for="brand in store.batchBrands" :key="brand.id" class="batch-item">
               <div class="batch-item-info">
                 <h4>{{ brand.name }}</h4>
-                <p>{{ brand.type }}</p>
+                <p>{{ translateType(brand.type) }}</p>
               </div>
               <button class="batch-remove-btn" @click="handleRemoveFromBatch(brand.id)">
                 <svg
@@ -688,8 +692,8 @@ const handleBatchSubmit = async () => {
             @click="handleBatchSubmit"
             :disabled="isSubmitting"
           >
-            <span v-if="isSubmitting">Soumission en cours...</span>
-            <span v-else>Soumettre le Lot ({{ store.batchBrands.length }})</span>
+            <span v-if="isSubmitting">{{ t('depot.batchSubmitting') }}</span>
+            <span v-else>{{ t('depot.batchSubmit', { count: store.batchBrands.length }) }}</span>
           </button>
         </div>
       </div>
@@ -737,17 +741,16 @@ const handleBatchSubmit = async () => {
             <polyline points="22 4 12 14.01 9 11.01"></polyline>
           </svg>
         </div>
-        <h2>Dépôt soumis avec succès !</h2>
+        <h2>{{ t('depot.successTitle') }}</h2>
         <p>
-          Votre demande a bien été enregistrée. Vous allez être redirigé vers votre tableau de
-          bord...
+          {{ t('depot.successDesc') }}
         </p>
       </div>
 
       <!-- Footer Buttons -->
       <div class="wizard-footer" v-if="!submitted">
         <button class="btn btn-secondary" @click="handlePrev" v-if="store.currentStep > 1">
-          ← Précédent
+          {{ t('common.prev') }}
         </button>
         <div class="spacer"></div>
         <!-- Suivant button (always visible for steps 1-3) -->
@@ -772,9 +775,9 @@ const handleBatchSubmit = async () => {
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.25"></circle>
               <path d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor"></path>
             </svg>
-            Validation de l'adresse...
+            {{ t('depot.validatingAddress') }}
           </span>
-          <span v-else>Suivant →</span>
+          <span v-else>{{ t('common.next') }}</span>
         </button>
         <!-- Step 4 buttons -->
         <button
@@ -795,9 +798,9 @@ const handleBatchSubmit = async () => {
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.25"></circle>
               <path d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor"></path>
             </svg>
-            Envoi en cours...
+            {{ t('depot.submitting') }}
           </span>
-          <span v-else>Soumettre le Dépôt</span>
+          <span v-else>{{ t('depot.submitFiling') }}</span>
         </button>
         <!-- Batch mode: Submit single mark button -->
         <button
@@ -818,9 +821,9 @@ const handleBatchSubmit = async () => {
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.25"></circle>
               <path d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z" fill="currentColor"></path>
             </svg>
-            Envoi en cours...
+            {{ t('depot.submitting') }}
           </span>
-          <span v-else>Soumettre cette marque seule</span>
+          <span v-else>{{ t('depot.submitSingle') }}</span>
         </button>
         <!-- Batch mode: Add to batch button (step 4) -->
         <button
@@ -828,7 +831,7 @@ const handleBatchSubmit = async () => {
           class="btn btn-primary add-to-batch-btn"
           @click="handleAddToBatch"
         >
-          + Ajouter au Lot
+          {{ t('depot.addToBatch') }}
         </button>
         <!-- Batch mode: New brand button (step 4, after adding to batch) -->
         <button
@@ -836,7 +839,7 @@ const handleBatchSubmit = async () => {
           class="btn btn-secondary"
           @click="store.currentStep = 1"
         >
-          Nouvelle Marque
+          {{ t('depot.newBrand') }}
         </button>
       </div>
     </div>

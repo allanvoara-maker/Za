@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useApplicationStore } from '../stores/applicationStore'
+import { usePortalI18n } from '../composables/usePortalI18n'
 
 interface Invoice {
   id: string
@@ -13,6 +14,7 @@ interface Invoice {
 }
 
 const store = useApplicationStore()
+const { lang, t, translateType } = usePortalI18n()
 
 const invoices = ref<Invoice[]>([
   {
@@ -154,7 +156,7 @@ const selectPaymentMethod = (method: 'mvola' | 'orange' | 'airtel' | 'card') => 
 const validateMobileNumber = () => {
   const clean = mobileNumber.value.replace(/\s+/g, '')
   if (!/^\+?261(32|34|33|38)\d{7}$/.test(clean) && !/^0(32|34|33|38)\d{7}$/.test(clean)) {
-    mobileNumberError.value = 'Numéro invalide. Format attendu : 034XXXXXXX'
+    mobileNumberError.value = t('factures.errPhone')
     return false
   }
   mobileNumberError.value = ''
@@ -167,7 +169,7 @@ const handlePaymentSubmit = () => {
   } else {
     // Basic card validation
     if (!cardName.value || !cardNumber.value || !cardExpiry.value || !cardCvv.value) {
-      alert('Veuillez remplir tous les champs de carte.')
+      alert(t('factures.errCard'))
       return
     }
   }
@@ -183,10 +185,10 @@ const handlePaymentSubmit = () => {
       }
 
       // Add notification in local store
-      const todayStr = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
+      const todayStr = new Date().toLocaleDateString(lang.value === 'en' ? 'en-US' : 'fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
       store.notifications.unshift({
         id: 'pay-' + Date.now(),
-        message: `Paiement en ligne réussi pour la facture ${selectedInvoiceForPay.value.id} (${selectedInvoiceForPay.value.amount}).`,
+        message: t('factures.notifPaySuccess', { id: selectedInvoiceForPay.value.id, amount: selectedInvoiceForPay.value.amount }),
         read: false,
         date: todayStr
       })
@@ -203,7 +205,7 @@ const downloadPDF = (invoice: Invoice) => {
     printWindow.document.write(
       '<' + 'html>' +
         '<' + 'head>' +
-          '<title>Facture ' + invoice.id + '</title>' +
+          '<title>' + t('factures.pdfInvoice') + ' ' + invoice.id + '</title>' +
           '<' + 'style>' +
             'body { font-family: "Inter", sans-serif; color: #1e293b; padding: 40px; line-height: 1.5; }' +
             '.header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 30px; }' +
@@ -233,47 +235,47 @@ const downloadPDF = (invoice: Invoice) => {
           '<div class="header">' +
             '<div>' +
               '<div class="logo-title">OMAPI PORTAL</div>' +
-              '<div class="logo-sub">Office Malgache de la Propriété Industrielle</div>' +
+              '<div class="logo-sub">' + t('welcome.aboutTagline') + '</div>' +
             '</div>' +
             '<div class="title-right">' +
-              '<h1 class="invoice-title">Facture</h1>' +
+              '<h1 class="invoice-title">' + t('factures.pdfInvoice') + '</h1>' +
               '<p style="margin: 5px 0 0 0; font-weight: 600; color: #475569;"># ' + invoice.id + '</p>' +
               '<div class="status-badge ' + (invoice.status === 'paye' ? 'status-paye' : 'status-attente') + '">' +
-                (invoice.status === 'paye' ? 'Payé' : 'En attente') +
+                (invoice.status === 'paye' ? t('factures.statusPaid') : t('factures.statusPending')) +
               '</div>' +
             '</div>' +
           '</div>' +
           
           '<div class="meta-grid">' +
             '<div class="meta-box">' +
-              '<h4>Émetteur</h4>' +
+              '<h4>' + t('factures.pdfIssuer') + '</h4>' +
               '<p><strong>OMAPI</strong></p>' +
               '<p>Route de Nossi-Bé, Ambohibao</p>' +
               '<p>BP 8237, Antananarivo 101</p>' +
               '<p>Madagascar</p>' +
             '</div>' +
             '<div class="meta-box" style="text-align: right;">' +
-              '<h4>Destinataire</h4>' +
+              '<h4>' + t('factures.pdfRecipient') + '</h4>' +
               '<p><strong>Allan Chris</strong></p>' +
               '<p>Antananarivo, Madagascar</p>' +
               '<p>allan.chris@gmail.com</p>' +
-              '<p style="margin-top: 15px;"><strong>Date d\'émission:</strong> ' + invoice.date + '</p>' +
-              '<p><strong>Date d\'échéance:</strong> ' + invoice.dueDate + '</p>' +
+              '<p style="margin-top: 15px;"><strong>' + t('factures.pdfIssueDate') + '</strong> ' + invoice.date + '</p>' +
+              '<p><strong>' + t('factures.pdfDueDate') + '</strong> ' + invoice.dueDate + '</p>' +
             '</div>' +
           '</div>' +
           
           '<table class="table">' +
             '<thead>' +
               '<tr>' +
-                '<th>Description</th>' +
-                '<th>Type</th>' +
-                '<th class="amount">Montant</th>' +
+                '<th>' + t('factures.pdfDesc') + '</th>' +
+                '<th>' + t('factures.pdfType') + '</th>' +
+                '<th class="amount">' + t('factures.pdfAmount') + '</th>' +
               '</tr>' +
             '</thead>' +
             '<tbody>' +
               '<tr>' +
                 '<td>' + invoice.label + '</td>' +
-                '<td>' + invoice.type + '</td>' +
+                '<td>' + translateType(invoice.type) + '</td>' +
                 '<td class="amount">' + invoice.amount + '</td>' +
               '</tr>' +
             '</tbody>' +
@@ -282,23 +284,23 @@ const downloadPDF = (invoice: Invoice) => {
           '<div class="total-box">' +
             '<table class="total-table">' +
               '<tr>' +
-                '<td>Sous-total:</td>' +
+                '<td>' + t('factures.pdfSubtotal') + '</td>' +
                 '<td style="text-align: right;">' + invoice.amount + '</td>' +
               '</tr>' +
               '<tr>' +
-                '<td>TVA (0%):</td>' +
+                '<td>' + t('factures.pdfVat') + '</td>' +
                 '<td style="text-align: right;">0 Ar</td>' +
               '</tr>' +
               '<tr class="grand-total">' +
-                '<td>Total:</td>' +
+                '<td>' + t('factures.pdfTotal') + '</td>' +
                 '<td style="text-align: right;">' + invoice.amount + '</td>' +
               '</tr>' +
             '</table>' +
           '</div>' +
           
           '<div class="footer">' +
-            '<p>Cette facture est générée électroniquement par le portail officiel de l\'OMAPI.</p>' +
-            '<p>Pour toute assistance, contactez-nous à support@omapi.mg</p>' +
+            '<p>' + t('factures.pdfFooter1') + '</p>' +
+            '<p>' + t('factures.pdfFooter2') + '</p>' +
           '</div>' +
           '<' + 'script>' +
             'window.onload = function() { window.print(); };' +
@@ -314,8 +316,8 @@ const downloadPDF = (invoice: Invoice) => {
 <template>
   <div class="factures-view fade-in">
     <div class="header-section mb-30">
-      <h1 class="page-title text-blue">Facturation & Paiements</h1>
-      <p class="text-light-grey">Suivez vos règlements de taxes, téléchargez vos factures officielles et payez en ligne.</p>
+      <h1 class="page-title text-blue">{{ t('factures.title') }}</h1>
+      <p class="text-light-grey">{{ t('factures.subtitle') }}</p>
     </div>
 
     <!-- Stats summary cards -->
@@ -325,7 +327,7 @@ const downloadPDF = (invoice: Invoice) => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px;"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
         </span>
         <div class="stat-details">
-          <span class="stat-label">Total Facturé</span>
+          <span class="stat-label">{{ t('factures.totalBilled') }}</span>
           <span class="stat-value">{{ totalFactured }}</span>
         </div>
       </div>
@@ -334,7 +336,7 @@ const downloadPDF = (invoice: Invoice) => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
         </span>
         <div class="stat-details">
-          <span class="stat-label">Total Payé</span>
+          <span class="stat-label">{{ t('factures.totalPaid') }}</span>
           <span class="stat-value">{{ totalPayed }}</span>
         </div>
       </div>
@@ -343,7 +345,7 @@ const downloadPDF = (invoice: Invoice) => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 24px; height: 24px;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
         </span>
         <div class="stat-details">
-          <span class="stat-label">En attente</span>
+          <span class="stat-label">{{ t('factures.pending') }}</span>
           <span class="stat-value">{{ totalPending }}</span>
         </div>
       </div>
@@ -352,32 +354,32 @@ const downloadPDF = (invoice: Invoice) => {
     <!-- Invoices table card -->
     <div class="table-card glass mb-30">
       <div class="card-header">
-        <h2>Historique des transactions</h2>
+        <h2>{{ t('factures.historyTitle') }}</h2>
         
         <div class="filter-container">
           <button class="btn btn-secondary filter-trigger" @click="showFilterDropdown = !showFilterDropdown" style="display: inline-flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #475569;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-            Filtrer par Date <span class="active-filter-badge" v-if="dateFilter !== 'all'">•</span>
+            {{ t('factures.filterDate') }} <span class="active-filter-badge" v-if="dateFilter !== 'all'">•</span>
           </button>
           
           <div v-if="showFilterDropdown" class="filter-dropdown glass fade-in">
-            <div class="filter-dropdown-header">Période</div>
-            <button :class="['filter-opt', { active: dateFilter === 'all' }]" @click="setDateFilter('all')">Toutes les factures</button>
-            <button :class="['filter-opt', { active: dateFilter === '30days' }]" @click="setDateFilter('30days')">30 derniers jours</button>
-            <button :class="['filter-opt', { active: dateFilter === '2026' }]" @click="setDateFilter('2026')">Année 2026</button>
-            <button :class="['filter-opt', { active: dateFilter === '2025' }]" @click="setDateFilter('2025')">Année 2025</button>
-            <button :class="['filter-opt', { active: dateFilter === 'custom' }]" @click="setDateFilter('custom')">Intervalle personnalisé...</button>
+            <div class="filter-dropdown-header">{{ t('factures.period') }}</div>
+            <button :class="['filter-opt', { active: dateFilter === 'all' }]" @click="setDateFilter('all')">{{ t('factures.allInvoices') }}</button>
+            <button :class="['filter-opt', { active: dateFilter === '30days' }]" @click="setDateFilter('30days')">{{ t('factures.last30Days') }}</button>
+            <button :class="['filter-opt', { active: dateFilter === '2026' }]" @click="setDateFilter('2026')">{{ t('factures.year2026') }}</button>
+            <button :class="['filter-opt', { active: dateFilter === '2025' }]" @click="setDateFilter('2025')">{{ t('factures.year2025') }}</button>
+            <button :class="['filter-opt', { active: dateFilter === 'custom' }]" @click="setDateFilter('custom')">{{ t('factures.customRange') }}</button>
             
             <div class="custom-range-inputs" v-if="dateFilter === 'custom'">
               <div class="input-group">
-                <label>Du</label>
+                <label>{{ t('factures.from') }}</label>
                 <input type="date" v-model="customStartDate">
               </div>
               <div class="input-group">
-                <label>Au</label>
+                <label>{{ t('factures.to') }}</label>
                 <input type="date" v-model="customEndDate">
               </div>
-              <button class="btn btn-primary btn-sm apply-btn" @click="showFilterDropdown = false">Appliquer</button>
+              <button class="btn btn-primary btn-sm apply-btn" @click="showFilterDropdown = false">{{ t('common.apply') }}</button>
             </div>
           </div>
         </div>
@@ -387,20 +389,20 @@ const downloadPDF = (invoice: Invoice) => {
         <table class="styled-table">
           <thead>
             <tr>
-              <th>Référence</th>
-              <th>Prestation</th>
-              <th>Type de taxe</th>
-              <th>Date d'émission</th>
-              <th>Montant</th>
-              <th>Statut</th>
-              <th>Actions</th>
+              <th>{{ t('factures.colRef') }}</th>
+              <th>{{ t('factures.colService') }}</th>
+              <th>{{ t('factures.colTaxType') }}</th>
+              <th>{{ t('factures.colIssueDate') }}</th>
+              <th>{{ t('factures.colAmount') }}</th>
+              <th>{{ t('factures.colStatus') }}</th>
+              <th>{{ t('factures.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="inv in filteredInvoices" :key="inv.id">
               <td><strong>{{ inv.id }}</strong></td>
               <td>{{ inv.label }}</td>
-              <td><span class="badge badge-light">{{ inv.type }}</span></td>
+              <td><span class="badge badge-light">{{ translateType(inv.type) }}</span></td>
               <td>{{ inv.date }}</td>
               <td class="amount"><strong>{{ inv.amount }}</strong></td>
               <td>
@@ -409,24 +411,24 @@ const downloadPDF = (invoice: Invoice) => {
                   inv.status === 'paye' ? 'badge-green' :
                   inv.status === 'en_attente' ? 'badge-orange' : 'badge-red'
                 ]">
-                  {{ inv.status === 'paye' ? 'Payé' : inv.status === 'en_attente' ? 'En attente' : 'En retard' }}
+                  {{ inv.status === 'paye' ? t('factures.statusPaid') : inv.status === 'en_attente' ? t('factures.statusPending') : t('factures.statusOverdue') }}
                 </span>
               </td>
               <td>
                 <div class="action-buttons">
-                  <button class="btn-action" title="Télécharger le reçu/facture" @click="downloadPDF(inv)" style="display: inline-flex; align-items: center; gap: 4px;">
+                  <button class="btn-action" :title="t('factures.downloadPdfTitle')" @click="downloadPDF(inv)" style="display: inline-flex; align-items: center; gap: 4px;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
                     PDF
                   </button>
                   <button v-if="inv.status === 'en_attente'" class="btn-action pay-btn" @click="openPaymentModal(inv)" style="display: inline-flex; align-items: center; gap: 4px;">
-                    Payer
+                    {{ t('factures.payBtn') }}
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width: 12px; height: 12px; color: #ffffff;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
                   </button>
                 </div>
               </td>
             </tr>
             <tr v-if="filteredInvoices.length === 0">
-              <td colspan="7" class="empty-table-msg">Aucune transaction trouvée pour cette période.</td>
+              <td colspan="7" class="empty-table-msg">{{ t('factures.emptyPeriod') }}</td>
             </tr>
           </tbody>
         </table>
@@ -439,7 +441,7 @@ const downloadPDF = (invoice: Invoice) => {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .5 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><line x1="9" y1="18" x2="15" y2="18"></line><line x1="10" y1="22" x2="14" y2="22"></line></svg>
       </span>
       <p class="banner-text">
-        <strong>Note d'information :</strong> Les dépôts et annuités de brevets doivent être acquittés dans les délais impartis sous peine de déchéance de droits. Le paiement en ligne par Mobile Money (Mvola, Orange Money, Airtel Money) ou par carte bancaire est instantanément pris en compte dans le traitement de votre dossier.
+        <strong>{{ t('factures.infoTitle') }}</strong> {{ t('factures.infoBody') }}
       </p>
     </div>
 
@@ -450,8 +452,8 @@ const downloadPDF = (invoice: Invoice) => {
         
         <!-- STEP 1: Select Payment Method -->
         <div v-if="payStep === 'select'">
-          <h3 class="modal-title">Choisir le moyen de paiement</h3>
-          <p class="modal-subtitle">Facture <strong>{{ selectedInvoiceForPay?.id }}</strong> — Montant : <strong>{{ selectedInvoiceForPay?.amount }}</strong></p>
+          <h3 class="modal-title">{{ t('factures.payModalTitle') }}</h3>
+          <p class="modal-subtitle" v-html="t('factures.payModalSub', { id: selectedInvoiceForPay?.id || '', amount: selectedInvoiceForPay?.amount || '' })"></p>
           
           <div class="payment-methods-grid">
             <button class="method-card mvola" @click="selectPaymentMethod('mvola')">
@@ -473,27 +475,27 @@ const downloadPDF = (invoice: Invoice) => {
               <div class="method-logo" style="color: #0A3A6A; display: flex; align-items: center; justify-content: center;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 28px; height: 28px;"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
               </div>
-              <span class="method-name">Carte Bancaire (Visa / MC)</span>
+              <span class="method-name">{{ t('factures.methodCard') }}</span>
             </button>
           </div>
         </div>
 
         <!-- STEP 2: Input Details -->
         <div v-if="payStep === 'details'">
-          <button class="back-modal-btn" @click="payStep = 'select'">← Retour</button>
-          <h3 class="modal-title">Détails du paiement</h3>
+          <button class="back-modal-btn" @click="payStep = 'select'">{{ t('common.back') }}</button>
+          <h3 class="modal-title">{{ t('factures.payDetailsTitle') }}</h3>
           
           <!-- Mobile Money Inputs -->
           <div v-if="paymentMethod !== 'card'" class="payment-form">
             <p class="form-instruction">
-              Saisissez votre numéro de téléphone Mobile Money. Une demande de validation avec saisie de votre code secret vous sera envoyée sur votre mobile.
+              {{ t('factures.mobileInstruction') }}
             </p>
             <div class="form-group">
-              <label>Numéro de téléphone</label>
+              <label>{{ t('factures.phoneLabel') }}</label>
               <input 
                 type="tel" 
                 v-model="mobileNumber" 
-                placeholder="Ex: 034 00 000 00" 
+                :placeholder="t('factures.phonePh')" 
                 class="form-input"
                 @keyup.enter="handlePaymentSubmit"
               />
@@ -501,34 +503,34 @@ const downloadPDF = (invoice: Invoice) => {
             </div>
             
             <button class="btn btn-primary w-100 mt-20" @click="handlePaymentSubmit">
-              Valider le paiement de {{ selectedInvoiceForPay?.amount }}
+              {{ t('factures.validatePay', { amount: selectedInvoiceForPay?.amount || '' }) }}
             </button>
           </div>
 
           <!-- Card Inputs -->
           <div v-else class="payment-form">
-            <p class="form-instruction">Veuillez renseigner les informations de votre carte bancaire sécurisée.</p>
+            <p class="form-instruction">{{ t('factures.cardInstruction') }}</p>
             <div class="form-group">
-              <label>Nom du titulaire</label>
-              <input type="text" v-model="cardName" placeholder="Ex: Allan Chris" class="form-input" />
+              <label>{{ t('factures.cardHolder') }}</label>
+              <input type="text" v-model="cardName" :placeholder="t('factures.cardHolderPh')" class="form-input" />
             </div>
             <div class="form-group">
-              <label>Numéro de carte</label>
+              <label>{{ t('factures.cardNumber') }}</label>
               <input type="text" v-model="cardNumber" placeholder="4000 1234 5678 9010" class="form-input" />
             </div>
             <div class="form-row-2">
               <div class="form-group">
-                <label>Date d'expiration</label>
-                <input type="text" v-model="cardExpiry" placeholder="MM/AA" class="form-input" />
+                <label>{{ t('factures.cardExpiry') }}</label>
+                <input type="text" v-model="cardExpiry" :placeholder="t('factures.cardExpiryPh')" class="form-input" />
               </div>
               <div class="form-group">
-                <label>CVV / CVC</label>
+                <label>{{ t('factures.cardCvv') }}</label>
                 <input type="text" v-model="cardCvv" placeholder="123" class="form-input" />
               </div>
             </div>
             
             <button class="btn btn-primary w-100 mt-20" @click="handlePaymentSubmit">
-              Payer {{ selectedInvoiceForPay?.amount }}
+              {{ t('factures.payAmount', { amount: selectedInvoiceForPay?.amount || '' }) }}
             </button>
           </div>
         </div>
@@ -536,12 +538,12 @@ const downloadPDF = (invoice: Invoice) => {
         <!-- STEP 3: Processing Animation -->
         <div v-if="payStep === 'processing'" class="processing-step">
           <div class="payment-spinner"></div>
-          <h3 class="modal-title mt-20">Traitement en cours...</h3>
+          <h3 class="modal-title mt-20">{{ t('factures.processingTitle') }}</h3>
           <p class="modal-desc" v-if="paymentMethod !== 'card'">
-            Veuillez vérifier votre téléphone portable et valider la transaction en saisissant votre code PIN Mobile Money.
+            {{ t('factures.processingMobile') }}
           </p>
           <p class="modal-desc" v-else>
-            Sécurisation de la transaction avec votre banque en cours. Merci de ne pas fermer cette fenêtre.
+            {{ t('factures.processingCard') }}
           </p>
         </div>
 
@@ -550,19 +552,16 @@ const downloadPDF = (invoice: Invoice) => {
           <div class="success-icon-badge">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="width: 32px; height: 32px; color: #15803d;"><polyline points="20 6 9 17 4 12"></polyline></svg>
           </div>
-          <h3 class="modal-title text-green mt-20">Paiement Réussi !</h3>
-          <p class="modal-desc">
-            Votre paiement de <strong>{{ selectedInvoiceForPay?.amount }}</strong> a été reçu et validé.
-            La facture <strong>{{ selectedInvoiceForPay?.id }}</strong> est désormais acquittée.
-          </p>
+          <h3 class="modal-title text-green mt-20">{{ t('factures.successTitle') }}</h3>
+          <p class="modal-desc" v-html="t('factures.successDesc', { amount: selectedInvoiceForPay?.amount || '', id: selectedInvoiceForPay?.id || '' })"></p>
           
           <div class="success-actions">
             <button class="btn btn-outline" @click="selectedInvoiceForPay && downloadPDF(selectedInvoiceForPay)" style="display: inline-flex; align-items: center; gap: 8px; justify-content: center;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-              Imprimer le reçu (PDF)
+              {{ t('factures.printReceipt') }}
             </button>
             <button class="btn btn-primary" @click="showPaymentModal = false">
-              Fermer
+              {{ t('common.close') }}
             </button>
           </div>
         </div>

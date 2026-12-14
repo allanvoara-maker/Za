@@ -56,9 +56,18 @@ async function initDb() {
         lat REAL,
         lng REAL,
         logo_embedding BLOB,
-        batch_id TEXT
+        batch_id TEXT,
+        admin_seen INTEGER DEFAULT 0
       );
     `);
+
+    const dossierCols = db.prepare('PRAGMA table_info(dossiers)').all().map((c) => c.name);
+    if (!dossierCols.includes('admin_seen')) {
+      db.exec('ALTER TABLE dossiers ADD COLUMN admin_seen INTEGER DEFAULT 1');
+      db.exec(
+        "UPDATE dossiers SET admin_seen = 0 WHERE status LIKE '%attente%' AND created_at >= datetime('now', '-7 days')",
+      );
+    }
 
 
     db.exec(`
@@ -113,10 +122,24 @@ async function initDb() {
         sender_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
         sender_name TEXT NOT NULL,
         content TEXT NOT NULL,
+        attachment_url TEXT,
+        attachment_name TEXT,
         is_read INTEGER DEFAULT 0,
+        edited_at TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
+
+    const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
+    if (!msgCols.includes('attachment_url')) {
+      db.exec('ALTER TABLE messages ADD COLUMN attachment_url TEXT');
+    }
+    if (!msgCols.includes('attachment_name')) {
+      db.exec('ALTER TABLE messages ADD COLUMN attachment_name TEXT');
+    }
+    if (!msgCols.includes('edited_at')) {
+      db.exec('ALTER TABLE messages ADD COLUMN edited_at TEXT');
+    }
 
     db.exec(`
       CREATE TABLE IF NOT EXISTS trademark_cache (
@@ -134,9 +157,10 @@ async function initDb() {
   }
 }
 
-// Seed admin if not exists
+// Initialize schema and seed admin if not exists
 ;(async () => {
   try {
+    await initDb()
     const adminExists = sqliteDb
       .prepare('SELECT id FROM users WHERE email = ?')
       .get('admin@omapi.mg')
@@ -148,7 +172,7 @@ async function initDb() {
       console.log('✅ Default admin created: admin@omapi.mg / admin123')
     }
   } catch (err) {
-    console.error('Error seeding admin:', err.message)
+    console.error('Error initializing SQLite DB or seeding admin:', err.message)
   }
 })()
 

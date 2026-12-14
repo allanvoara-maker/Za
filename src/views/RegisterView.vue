@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { useAuth } from '../composables/useAuth'
+import { usePortalI18n } from '../composables/usePortalI18n'
+import LanguageSwitcher from '../components/ui/LanguageSwitcher.vue'
 
+const { t } = usePortalI18n()
+const { clearSession } = useAuth()
 const router = useRouter()
 const API_URL = 'http://localhost:3000/api'
 
@@ -13,37 +18,62 @@ const confirmPassword = ref('')
 const isLoading = ref(false)
 const errorMsg = ref('')
 const successMsg = ref('')
+let redirectTimer: ReturnType<typeof setTimeout> | null = null
+
+onUnmounted(() => {
+  if (redirectTimer) clearTimeout(redirectTimer)
+})
 
 const handleRegister = async () => {
+  if (isLoading.value || successMsg.value) return
   errorMsg.value = ''
-  if (!name.value.trim() || !email.value.trim() || !password.value) {
-    errorMsg.value = 'Tous les champs sont obligatoires.'
+  successMsg.value = ''
+
+  const cleanName = name.value.trim()
+  const cleanEmail = email.value.trim().toLowerCase()
+
+  if (!cleanName || !cleanEmail || !password.value) {
+    errorMsg.value = t('register.errAllRequired')
     return
   }
-  if (!email.value.includes('@')) {
-    errorMsg.value = 'Veuillez saisir une adresse email valide.'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    errorMsg.value = t('register.errInvalidEmail')
     return
   }
   if (password.value.length < 6) {
-    errorMsg.value = 'Le mot de passe doit contenir au moins 6 caractères.'
+    errorMsg.value = t('register.errShortPwd')
     return
   }
   if (password.value !== confirmPassword.value) {
-    errorMsg.value = 'Les mots de passe ne correspondent pas.'
+    errorMsg.value = t('register.errMismatch')
     return
   }
 
   isLoading.value = true
   try {
     await axios.post(`${API_URL}/auth/register`, {
-      name: name.value.trim(),
-      email: email.value.trim(),
+      name: cleanName,
+      email: cleanEmail,
       password: password.value
     })
-    successMsg.value = 'Compte créé avec succès ! Vous allez être redirigé...'
-    setTimeout(() => router.push('/login'), 2000)
+    clearSession()
+    successMsg.value = t('register.success')
+    redirectTimer = setTimeout(() => router.push('/login'), 1800)
   } catch (err: any) {
-    errorMsg.value = err?.response?.data?.message || 'Erreur lors de la création du compte.'
+    if (!err?.response) {
+      errorMsg.value = t('register.errNetwork')
+    } else {
+      const serverMsg = err.response.data?.message
+      if (serverMsg === 'Email already registered') {
+        errorMsg.value = t('register.errEmailExists')
+      } else if (serverMsg === 'All fields are required') {
+        errorMsg.value = t('register.errAllRequired')
+      } else if (serverMsg === 'Password must be at least 6 characters') {
+        errorMsg.value = t('register.errShortPwd')
+      } else {
+        errorMsg.value = serverMsg || t('register.errCreate')
+      }
+    }
   } finally {
     isLoading.value = false
   }
@@ -52,31 +82,34 @@ const handleRegister = async () => {
 
 <template>
   <main class="register-page">
+    <div class="register-lang-float">
+      <LanguageSwitcher dark compact />
+    </div>
     <div class="register-container fade-in">
 
       <!-- Left branding panel -->
       <div class="register-left">
         <div class="overlay">
           <div class="brand-logo">OMAPI</div>
-          <h2>Rejoignez le Portail E-Branding</h2>
-          <p>Créez votre compte pour déposer et gérer vos demandes de propriété industrielle en toute sécurité.</p>
+          <h2>{{ t('register.joinTitle') }}</h2>
+          <p>{{ t('register.joinDesc') }}</p>
           <div class="divider"></div>
           <div class="features">
             <div class="feature-item" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #06d6a0; flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Dépôt en ligne de marques et brevets</span>
+              <span>{{ t('register.feat1') }}</span>
             </div>
             <div class="feature-item" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #06d6a0; flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Suivi en temps réel de vos dossiers</span>
+              <span>{{ t('register.feat2') }}</span>
             </div>
             <div class="feature-item" style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #06d6a0; flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Notifications automatiques</span>
+              <span>{{ t('register.feat3') }}</span>
             </div>
             <div class="feature-item" style="display: flex; align-items: center; gap: 8px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width: 14px; height: 14px; color: #06d6a0; flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Accès sécurisé à tout moment</span>
+              <span>{{ t('register.feat4') }}</span>
             </div>
           </div>
         </div>
@@ -86,8 +119,8 @@ const handleRegister = async () => {
       <div class="register-right">
         <div class="register-form-container">
           <div class="logo-area mb-30 text-center">
-            <h1 class="text-blue">Créer un compte</h1>
-            <p class="text-light-grey">Accédez à votre espace propriété industrielle</p>
+            <h1 class="text-blue">{{ t('register.heading') }}</h1>
+            <p class="text-light-grey">{{ t('register.subtitle') }}</p>
           </div>
 
           <div v-if="successMsg" class="success-banner" style="display: flex; align-items: center; gap: 8px;">
@@ -100,63 +133,63 @@ const handleRegister = async () => {
             <span>{{ errorMsg }}</span>
           </div>
 
-          <form @submit.prevent="handleRegister" class="register-form">
+          <form @submit.prevent="handleRegister" class="register-form" novalidate>
             <div class="form-group">
-              <label for="reg-name">Nom complet</label>
+              <label for="reg-name">{{ t('register.nameLabel') }}</label>
               <input
                 id="reg-name"
                 v-model="name"
                 type="text"
-                placeholder="Ex: Jean Rakoto"
+                :placeholder="t('register.namePlaceholder')"
                 autocomplete="name"
                 :disabled="isLoading"
               >
             </div>
 
             <div class="form-group">
-              <label for="reg-email">Adresse email</label>
+              <label for="reg-email">{{ t('register.emailLabel') }}</label>
               <input
                 id="reg-email"
                 v-model="email"
                 type="email"
-                placeholder="exemple@email.com"
+                :placeholder="t('register.emailPlaceholder')"
                 autocomplete="email"
                 :disabled="isLoading"
               >
             </div>
 
             <div class="form-group">
-              <label for="reg-password">Mot de passe</label>
+              <label for="reg-password">{{ t('register.passwordLabel') }}</label>
               <input
                 id="reg-password"
                 v-model="password"
                 type="password"
-                placeholder="Minimum 6 caractères"
+                :placeholder="t('register.passwordPlaceholder')"
                 autocomplete="new-password"
                 :disabled="isLoading"
               >
             </div>
 
             <div class="form-group">
-              <label for="reg-confirm">Confirmer le mot de passe</label>
+              <label for="reg-confirm">{{ t('register.confirmLabel') }}</label>
               <input
                 id="reg-confirm"
                 v-model="confirmPassword"
                 type="password"
-                placeholder="Répétez votre mot de passe"
+                :placeholder="t('register.confirmPlaceholder')"
                 autocomplete="new-password"
                 :disabled="isLoading"
               >
             </div>
 
-            <button type="submit" class="btn-login" :disabled="isLoading">
-              <span v-if="isLoading">⏳ Création en cours...</span>
-              <span v-else>Créer mon compte →</span>
+            <button type="submit" class="btn-login" :disabled="isLoading || !!successMsg">
+              <span v-if="isLoading">{{ t('register.submitting') }}</span>
+              <span v-else>{{ t('register.submit') }}</span>
             </button>
 
             <p class="login-link">
-              Vous avez déjà un compte ?
-              <router-link to="/login">Se connecter</router-link>
+              {{ t('register.hasAccount') }}
+              <router-link to="/login">{{ t('register.loginLink') }}</router-link>
             </p>
           </form>
         </div>
@@ -177,6 +210,14 @@ const handleRegister = async () => {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  position: relative;
+}
+
+.register-lang-float {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 60;
 }
 
 .register-container {

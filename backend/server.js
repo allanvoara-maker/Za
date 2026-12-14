@@ -11,6 +11,11 @@ const {
   checkAppropriateness,
   generateAlternativeNames,
 } = require('./similarity')
+const {
+  GEOGRAPHIC_PLACE_CANDIDATES,
+  checkIfGeographicLocation,
+  fetchDynamicLocationCandidates,
+} = require('./locations')
 require('dotenv').config()
 
 const app = express()
@@ -29,9 +34,13 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir)
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname}`),
+  filename: (req, file, cb) => {
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')
+    cb(null, `${Date.now()}-${safeName}`)
+  },
 })
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } }) // 5MB limit
+const messageUpload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } }) // 10MB limit
 
 // ── JWT Middleware ────────────────────────────────────────────────────────────
 const authenticateToken = (req, res, next) => {
@@ -61,20 +70,31 @@ app.get('/api/health', (req, res) => {
 
 // Register
 app.post('/api/auth/register', async (req, res) => {
-  const { name, email, password } = req.body
-  if (!name || !email || !password)
+  const { name, email, password } = req.body || {}
+  const cleanName = typeof name === 'string' ? name.trim() : ''
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+
+  if (!cleanName || !normalizedEmail || typeof password !== 'string' || !password)
     return res.status(400).json({ message: 'All fields are required' })
 
+  if (password.length < 6)
+    return res.status(400).json({ message: 'Password must be at least 6 characters' })
+
   try {
-    const exists = await db.prepare('SELECT id FROM users WHERE email = ?').get(email)
+    const exists = await db
+      .prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)')
+      .get(normalizedEmail)
     if (exists) return res.status(400).json({ message: 'Email already registered' })
 
     const hash = await bcrypt.hash(password, 10)
-    const result = db
+    const result = await db
       .prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')
-      .run(name, email, hash)
-    res.status(201).json({ id: result.lastInsertRowid, name, email })
+      .run(cleanName, normalizedEmail, hash)
+    res.status(201).json({ id: result.lastInsertRowid, name: cleanName, email: normalizedEmail })
   } catch (err) {
+    if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || err?.code === '23505') {
+      return res.status(400).json({ message: 'Email already registered' })
+    }
     console.error(err)
     res.status(500).json({ message: 'Server error' })
   }
@@ -82,11 +102,15 @@ app.post('/api/auth/register', async (req, res) => {
 
 // Login
 app.post('/api/auth/login', async (req, res) => {
-  const { email, password } = req.body
-  if (!email || !password) return res.status(400).json({ message: 'Email and password required' })
+  const { email, password } = req.body || {}
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+  if (!normalizedEmail || !password)
+    return res.status(400).json({ message: 'Email and password required' })
 
   try {
-    const user = await db.prepare('SELECT * FROM users WHERE email = ?').get(email)
+    const user = await db
+      .prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)')
+      .get(normalizedEmail)
     if (!user) return res.status(401).json({ message: 'Invalid credentials' })
 
     const valid = await bcrypt.compare(password, user.password_hash)
@@ -173,7 +197,7 @@ app.post('/api/dossiers', authenticateToken, async (req, res) => {
 
     await db
       .prepare(
-        'INSERT INTO dossiers (id, user_id, type, name, lat, lng, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO dossiers (id, user_id, type, name, lat, lng, batch_id, admin_seen) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
       )
       .run(
         newId,
@@ -1243,125 +1267,7 @@ function generateDescriptionBasedAlternatives(name, description) {
   return finalSet.slice(0, 5)
 }
 
-// Helper to determine if a name is a geographic location (particularly in Madagascar)
-async function checkIfGeographicLocation(name, geminiKey) {
-  const normalized = name.toLowerCase().trim()
-
-  // Local check for Madagascar and major global locations
-  const GEOGRAPHIC_LOCATIONS = [
-    'antananarivo',
-    'tananarive',
-    'tana',
-    'toamasina',
-    'tamatave',
-    'antsirabe',
-    'fianarantsoa',
-    'mahajanga',
-    'majunga',
-    'toliara',
-    'tulear',
-    'antsiranana',
-    'diego suarez',
-    'diego',
-    'nosy be',
-    'sainte marie',
-    'sambava',
-    'antalaha',
-    'taolagnaro',
-    'fort dauphin',
-    'morondava',
-    'ambatondrazaka',
-    'manakara',
-    'farafangana',
-    'madagascar',
-    'mada',
-    'mananjary',
-    'maroantsetra',
-    'tolanaro',
-    'ambositra',
-    'tsiroanomandidy',
-    'ankazobe',
-    'usa',
-    'united states',
-    'etats unis',
-    'tokyo',
-    'china',
-    'chine',
-    'paris',
-    'london',
-    'londres',
-    'japan',
-    'japon',
-    'france',
-    'canada',
-    'germany',
-    'allemagne',
-    'italy',
-    'italie',
-    'spain',
-    'espagne',
-    'russia',
-    'russie',
-    'india',
-    'inde',
-    'egypt',
-    'egypte',
-    'brazil',
-    'bresil',
-    'australia',
-    'australie',
-    'africa',
-    'afrique',
-    'asia',
-    'asie',
-    'europe',
-    'america',
-    'amerique',
-  ]
-
-  if (GEOGRAPHIC_LOCATIONS.includes(normalized)) {
-    return {
-      isLocation: true,
-      details: `Le nom "${name}" correspond à une localisation géographique, un pays ou une ville célèbre dans le monde.`,
-    }
-  }
-
-  // If Gemini key is available, check globally or regionally
-  if (geminiKey) {
-    try {
-      const prompt = `Tu es un expert en propriété intellectuelle à l'OMAPI. Détermine si le nom "${name}" correspond principalement à un lieu géographique existant, une ville, une province, une région, un État, un continent ou un pays connu dans le monde (par exemple USA, Tokyo, Chine, Paris, Tamatave, Madagascar, etc.). Réponds STRICTEMENT sous format JSON comme suit : {"isLocation": true/false, "details": "explication succincte en français"}`
-      const geminiResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        },
-      )
-
-      if (geminiResponse.ok) {
-        const data = await geminiResponse.json()
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
-        const result = JSON.parse(text.trim())
-        if (result.isLocation) {
-          return {
-            isLocation: true,
-            details:
-              result.details ||
-              `Le nom "${name}" est identifié comme une localisation géographique.`,
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Gemini location check failed:', e.message)
-    }
-  }
-
-  return { isLocation: false }
-}
+// Geographic location helpers imported from ./locations.js
 
 // Helper to check if a name matches a famous movie or film franchise
 async function checkIfFamousMovie(name, geminiKey) {
@@ -1884,8 +1790,24 @@ app.post('/api/trademarks/check-originality', authenticateToken, async (req, res
   }
 
   try {
-    // 2. Gather all comparison candidates:
-    const candidates = [...FAMOUS_BRANDS]
+    // 2. Gather all comparison candidates (brands + real-life geographic locations):
+    const candidates = [...FAMOUS_BRANDS, ...GEOGRAPHIC_PLACE_CANDIDATES]
+
+    // Add any close real-life places identified by Gemini during location check
+    if (Array.isArray(locationCheck.similarLocations) && locationCheck.similarLocations.length > 0) {
+      candidates.push(...locationCheck.similarLocations)
+    }
+
+    // If no built-in/Gemini location already matched strongly (>= 0.75), query Nominatim dynamically
+    const hasStrongLocalLocationMatch = GEOGRAPHIC_PLACE_CANDIDATES.some(
+      (loc) => getSimilarityStats(name, loc.name).similarity >= 0.75,
+    )
+    if (!hasStrongLocalLocationMatch) {
+      const dynamicLocations = await fetchDynamicLocationCandidates(name)
+      if (dynamicLocations.length > 0) {
+        candidates.push(...dynamicLocations)
+      }
+    }
 
     // Get marks from our local SQLite db
     const localDossiers = await db
@@ -1969,6 +1891,7 @@ app.post('/api/trademarks/check-originality', authenticateToken, async (req, res
           owner: c.owner,
           country: c.country,
           status: c.status,
+          isLocation: !!c.isLocation,
           similarity: Math.round(stats.similarity * 100),
           details: stats.details,
         })
@@ -2070,8 +1993,13 @@ app.post('/api/trademarks/check-originality', authenticateToken, async (req, res
       try {
         const matchesStr =
           topMatches.length > 0
-            ? topMatches.map((m) => `"${m.name}" (${m.similarity}% de similarité)`).join(', ')
-            : 'aucune marque similaire détectée'
+            ? topMatches
+                .map(
+                  (m) =>
+                    `"${m.name}" (${m.similarity}% de similarité${m.isLocation ? ', localisation géographique existante' : ''})`,
+                )
+                .join(', ')
+            : 'aucune marque ou localisation similaire détectée'
         const descContext = description
           ? ` La description du concept de la marque est : "${description}".`
           : ''
@@ -2084,7 +2012,7 @@ app.post('/api/trademarks/check-originality', authenticateToken, async (req, res
             ? ` L'analyse conceptuelle indique un conflit de concept : "${conceptAnalysis.conceptMatchExplanation}" (-${conceptAnalysis.conceptScorePenalty}% pénalité).`
             : ''
 
-        const prompt = `Tu es un expert juridique en propriété intellectuelle à l'OMAPI (Madagascar). L'utilisateur souhaite déposer la marque "${name}".${descContext}${logoContext}${conceptContext} Le score d'originalité final calculé (prenant en compte le nom, le concept et le logo) est de ${originalityScore}/100. Les marques de nom similaire sont : ${matchesStr}. Rédige une analyse synthétique et professionnelle en français (max 3 phrases) expliquant comment ce score est calculé et formulant des recommandations directes.`
+        const prompt = `Tu es un expert juridique en propriété intellectuelle à l'OMAPI (Madagascar). L'utilisateur souhaite déposer la marque "${name}".${descContext}${logoContext}${conceptContext} Le score d'originalité final calculé (prenant en compte le nom, le concept et le logo) est de ${originalityScore}/100. Les marques ou lieux géographiques de nom similaire sont : ${matchesStr}. Rédige une analyse synthétique et professionnelle en français (max 3 phrases) expliquant comment ce score est calculé et formulant des recommandations directes.`
 
         const geminiResponse = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
@@ -2107,12 +2035,15 @@ app.post('/api/trademarks/check-originality', authenticateToken, async (req, res
     }
 
     if (!explanation) {
+      const topLocationMatch = topMatches.find((m) => m.isLocation && m.similarity >= 50)
       if (originalityScore >= 80) {
-        explanation = `La marque "${name}" présente un excellent niveau d'originalité. Aucune similarité majeure de nom, de concept ou de logo n'a été détectée. Le risque de confusion est minime.`
+        explanation = `La marque "${name}" présente un excellent niveau d'originalité. Aucune similarité majeure de nom, de localisation géographique, de concept ou de logo n'a été détectée. Le risque de confusion est minime.`
+      } else if (topLocationMatch && topMatches[0]?.isLocation) {
+        explanation = `Attention, le nom "${name}" ressemble fortement au lieu géographique existant "${topLocationMatch.name}" (${topLocationMatch.similarity}% de similarité). L'enregistrement de marques imitant des noms géographiques connus présente un risque élevé de rejet pour défaut de distinctivité.`
       } else if (originalityScore >= 50) {
         explanation = `La marque "${name}" est modérément originale. Des similarités partielles, conceptuelles ou de logo ont été identifiées (pénalités appliquées). Restez vigilant sur les classes de Nice revendiquées.`
       } else {
-        explanation = `Attention, la marque "${name}" ressemble fortement à des marques enregistrées ou présente un conflit de concept/logo important. Risque de rejet ou de litige élevé. Une révision est fortement recommandée.`
+        explanation = `Attention, la marque "${name}" ressemble fortement à des marques enregistrées ou des lieux existants, ou présente un conflit de concept/logo important. Risque de rejet ou de litige élevé. Une révision est fortement recommandée.`
       }
     }
 
@@ -2284,7 +2215,9 @@ app.put('/api/admin/dossiers/:id/status', authenticateToken, requireAdmin, async
     const dossier = await db.prepare('SELECT * FROM dossiers WHERE id = ?').get(req.params.id)
     if (!dossier) return res.status(404).json({ message: 'Dossier not found' })
 
-    await db.prepare('UPDATE dossiers SET status = ? WHERE id = ?').run(status, req.params.id)
+    await db
+      .prepare('UPDATE dossiers SET status = ?, admin_seen = 1 WHERE id = ?')
+      .run(status, req.params.id)
 
     // Notify the user
     await db
@@ -2336,12 +2269,12 @@ app.get('/api/messages', authenticateToken, async (req, res) => {
         .prepare(
           `
         SELECT mt.*, u.name as client_name, u.email as client_email,
-               (SELECT content FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message,
+               COALESCE((SELECT COALESCE(NULLIF(content, ''), CASE WHEN attachment_name IS NOT NULL AND attachment_name != '' THEN '📎 ' || attachment_name ELSE '' END) FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1), '') as last_message,
                (SELECT created_at FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message_date,
                (SELECT COUNT(*) FROM messages WHERE thread_id = mt.id AND is_read = 0 AND (sender_id IS NULL OR sender_id != ?)) as unread_count
         FROM message_threads mt
         JOIN users u ON mt.user_id = u.id
-        ORDER BY last_message_date DESC
+        ORDER BY COALESCE(last_message_date, mt.created_at) DESC
       `,
         )
         .all(req.user.id)
@@ -2350,12 +2283,12 @@ app.get('/api/messages', authenticateToken, async (req, res) => {
         .prepare(
           `
         SELECT mt.*,
-               (SELECT content FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message,
+               COALESCE((SELECT COALESCE(NULLIF(content, ''), CASE WHEN attachment_name IS NOT NULL AND attachment_name != '' THEN '📎 ' || attachment_name ELSE '' END) FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1), '') as last_message,
                (SELECT created_at FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message_date,
                (SELECT COUNT(*) FROM messages WHERE thread_id = mt.id AND is_read = 0 AND (sender_id IS NULL OR sender_id != ?)) as unread_count
         FROM message_threads mt
         WHERE mt.user_id = ?
-        ORDER BY last_message_date DESC
+        ORDER BY COALESCE(last_message_date, mt.created_at) DESC
       `,
         )
         .all(req.user.id, req.user.id)
@@ -2417,7 +2350,7 @@ app.get('/api/messages', authenticateToken, async (req, res) => {
           .prepare(
             `
           SELECT mt.*,
-                 (SELECT content FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message,
+                 (SELECT COALESCE(NULLIF(content, ''), CASE WHEN attachment_name IS NOT NULL AND attachment_name != '' THEN '📎 ' || attachment_name ELSE '' END) FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message,
                  (SELECT created_at FROM messages WHERE thread_id = mt.id ORDER BY created_at DESC LIMIT 1) as last_message_date,
                  (SELECT COUNT(*) FROM messages WHERE thread_id = mt.id AND is_read = 0 AND (sender_id IS NULL OR sender_id != ?)) as unread_count
           FROM message_threads mt
@@ -2464,11 +2397,55 @@ app.get('/api/messages/threads/:threadId/messages', authenticateToken, async (re
   }
 })
 
+// Upload attachment for messages
+app.post('/api/messages/upload', authenticateToken, (req, res) => {
+  messageUpload.single('file')(req, res, (err) => {
+    if (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ message: 'File size exceeds 10MB limit' })
+      }
+      return res.status(400).json({ message: err.message || 'Upload failed' })
+    }
+    if (!req.file) return res.status(400).json({ message: 'No file uploaded' })
+    const url = `http://localhost:${port}/uploads/${req.file.filename}`
+    res.json({ url, name: req.file.originalname })
+  })
+})
+
+async function notifyMessageReceivers({ thread, senderId, senderRole, senderName, isNewThread = false }) {
+  try {
+    const insertNotif = db.prepare('INSERT INTO notifications (user_id, message) VALUES (?, ?)')
+    if (senderRole === 'admin') {
+      if (thread.user_id && thread.user_id !== senderId) {
+        const msg = `Nouveau message de ${senderName} concernant "${thread.subject}".`
+        await insertNotif.run(thread.user_id, msg)
+      }
+    } else {
+      const admins = await db.prepare("SELECT id FROM users WHERE role = 'admin'").all()
+      const msg = isNewThread
+        ? `Nouveau message de ${senderName} : "${thread.subject}".`
+        : `Nouvelle réponse de ${senderName} concernant "${thread.subject}".`
+      for (const admin of admins) {
+        if (admin.id !== senderId) {
+          await insertNotif.run(admin.id, msg)
+        }
+      }
+    }
+  } catch (notifErr) {
+    console.warn('Could not create message notification:', notifErr.message)
+  }
+}
+
 // Create new thread
 app.post('/api/messages/threads', authenticateToken, async (req, res) => {
   try {
-    const { subject, category, content } = req.body
-    if (!subject || !content) {
+    const { subject, category, content, attachmentUrl, attachmentName } = req.body || {}
+    const cleanSubject = typeof subject === 'string' ? subject.trim() : ''
+    const cleanContent = typeof content === 'string' ? content.trim() : ''
+    const cleanAttUrl = typeof attachmentUrl === 'string' && attachmentUrl.trim() ? attachmentUrl.trim() : null
+    const cleanAttName = typeof attachmentName === 'string' && attachmentName.trim() ? attachmentName.trim() : null
+
+    if (!cleanSubject || (!cleanContent && !cleanAttUrl)) {
       return res.status(400).json({ message: 'Subject and content are required' })
     }
 
@@ -2479,13 +2456,21 @@ app.post('/api/messages/threads', authenticateToken, async (req, res) => {
     let threadId
     const r = await db
       .prepare('INSERT INTO message_threads (user_id, subject, category) VALUES (?, ?, ?)')
-      .run(req.user.id, subject, category || 'omapi')
+      .run(req.user.id, cleanSubject, category || 'omapi')
     threadId = r.lastInsertRowid
     await db
       .prepare(
-        'INSERT INTO messages (thread_id, sender_id, sender_name, content, is_read) VALUES (?, ?, ?, ?, 0)',
+        'INSERT INTO messages (thread_id, sender_id, sender_name, content, attachment_url, attachment_name, is_read) VALUES (?, ?, ?, ?, ?, ?, 0)',
       )
-      .run(threadId, req.user.id, clientSenderName, content)
+      .run(threadId, req.user.id, clientSenderName, cleanContent, cleanAttUrl, cleanAttName)
+
+    await notifyMessageReceivers({
+      thread: { id: threadId, user_id: req.user.id, subject: cleanSubject },
+      senderId: req.user.id,
+      senderRole: req.user.role,
+      senderName: clientSenderName,
+      isNewThread: true,
+    })
 
     res.status(201).json({ threadId })
   } catch (err) {
@@ -2497,8 +2482,14 @@ app.post('/api/messages/threads', authenticateToken, async (req, res) => {
 // Send reply in thread
 app.post('/api/messages/threads/:threadId/messages', authenticateToken, async (req, res) => {
   try {
-    const { content } = req.body
-    if (!content) return res.status(400).json({ message: 'Content is required' })
+    const { content, attachmentUrl, attachmentName } = req.body || {}
+    const cleanContent = typeof content === 'string' ? content.trim() : ''
+    const cleanAttUrl = typeof attachmentUrl === 'string' && attachmentUrl.trim() ? attachmentUrl.trim() : null
+    const cleanAttName = typeof attachmentName === 'string' && attachmentName.trim() ? attachmentName.trim() : null
+
+    if (!cleanContent && !cleanAttUrl) {
+      return res.status(400).json({ message: 'Content or attachment is required' })
+    }
 
     const thread = await db
       .prepare('SELECT * FROM message_threads WHERE id = ?')
@@ -2523,9 +2514,17 @@ app.post('/api/messages/threads/:threadId/messages', authenticateToken, async (r
 
     await db
       .prepare(
-        'INSERT INTO messages (thread_id, sender_id, sender_name, content, is_read) VALUES (?, ?, ?, ?, 0)',
+        'INSERT INTO messages (thread_id, sender_id, sender_name, content, attachment_url, attachment_name, is_read) VALUES (?, ?, ?, ?, ?, ?, 0)',
       )
-      .run(req.params.threadId, req.user.id, senderName, content)
+      .run(req.params.threadId, req.user.id, senderName, cleanContent, cleanAttUrl, cleanAttName)
+
+    await notifyMessageReceivers({
+      thread,
+      senderId: req.user.id,
+      senderRole: req.user.role,
+      senderName,
+      isNewThread: false,
+    })
 
     res.status(201).json({ message: 'Message sent' })
   } catch (err) {
@@ -2533,6 +2532,102 @@ app.post('/api/messages/threads/:threadId/messages', authenticateToken, async (r
     res.status(500).json({ message: 'Server error' })
   }
 })
+
+// Edit own message in a thread (both client and admin for their own sent messages)
+app.put(
+  '/api/messages/threads/:threadId/messages/:messageId',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const cleanContent = typeof req.body?.content === 'string' ? req.body.content.trim() : ''
+
+      const thread = await db
+        .prepare('SELECT * FROM message_threads WHERE id = ?')
+        .get(req.params.threadId)
+      if (!thread) return res.status(404).json({ message: 'Thread not found' })
+
+      if (req.user.role !== 'admin' && thread.user_id !== req.user.id) {
+        return res.status(403).json({ message: 'Forbidden' })
+      }
+
+      const message = await db
+        .prepare('SELECT * FROM messages WHERE id = ? AND thread_id = ?')
+        .get(req.params.messageId, req.params.threadId)
+      if (!message) return res.status(404).json({ message: 'Message not found' })
+
+      if (message.sender_id == null || Number(message.sender_id) !== Number(req.user.id)) {
+        return res.status(403).json({ message: 'You can only edit your own messages' })
+      }
+
+      if (!cleanContent && !message.attachment_url) {
+        return res.status(400).json({ message: 'Content is required' })
+      }
+
+      const editedAt = new Date().toISOString()
+      await db
+        .prepare(
+          'UPDATE messages SET content = ?, edited_at = ? WHERE id = ? AND thread_id = ?',
+        )
+        .run(cleanContent, editedAt, req.params.messageId, req.params.threadId)
+
+      res.json({ message: 'Message updated', content: cleanContent, edited_at: editedAt })
+    } catch (err) {
+      console.error(err)
+      res.status(500).json({ message: 'Server error' })
+    }
+  },
+)
+
+// Unsend (delete) own message in a thread (both client and admin for their own sent messages)
+app.delete(
+  '/api/messages/threads/:threadId/messages/:messageId',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const thread = await db
+        .prepare('SELECT * FROM message_threads WHERE id = ?')
+        .get(req.params.threadId)
+      if (!thread) return res.status(404).json({ message: 'Thread not found' })
+
+      if (req.user.role !== 'admin' && thread.user_id !== req.user.id) {
+        return res.status(403).json({ message: 'Forbidden' })
+      }
+
+      const message = await db
+        .prepare('SELECT * FROM messages WHERE id = ? AND thread_id = ?')
+        .get(req.params.messageId, req.params.threadId)
+      if (!message) return res.status(404).json({ message: 'Message not found' })
+
+      if (message.sender_id == null || Number(message.sender_id) !== Number(req.user.id)) {
+        return res.status(403).json({ message: 'You can only unsend your own messages' })
+      }
+
+      await db
+        .prepare('DELETE FROM messages WHERE id = ? AND thread_id = ?')
+        .run(req.params.messageId, req.params.threadId)
+
+      if (message.attachment_url) {
+        try {
+          const stillUsed = await db
+            .prepare('SELECT id FROM messages WHERE attachment_url = ? LIMIT 1')
+            .get(message.attachment_url)
+          if (!stillUsed && message.attachment_url.includes('/uploads/')) {
+            const filename = path.basename(message.attachment_url.split('?')[0])
+            const filepath = path.join(uploadsDir, filename)
+            if (fs.existsSync(filepath)) fs.unlinkSync(filepath)
+          }
+        } catch (fileErr) {
+          console.warn('Could not clean up unsent attachment:', fileErr.message)
+        }
+      }
+
+      res.json({ message: 'Message unsent' })
+    } catch (err) {
+      console.error(err)
+      res.status(500).json({ message: 'Server error' })
+    }
+  },
+)
 
 // ════════════════════════════════════════════════════════════════════════════
 // FILE UPLOAD
@@ -2565,12 +2660,17 @@ app.put('/api/users/me', authenticateToken, async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found' })
 
     // Check if email is taken by another user
-    if (email && email !== user.email) {
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    if (normalizedEmail && normalizedEmail !== (user.email || '').toLowerCase()) {
       const emailTaken = await db
-        .prepare('SELECT id FROM users WHERE email = ? AND id != ?')
-        .get(email, req.user.id)
+        .prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?')
+        .get(normalizedEmail, req.user.id)
       if (emailTaken) return res.status(400).json({ message: 'Email already in use' })
     }
+
+    const cleanName = typeof name === 'string' ? name.trim() : ''
+    const nextEmail = normalizedEmail || user.email
+    const nextName = cleanName || user.name
 
     // If changing password, verify current password
     if (newPassword) {
@@ -2580,11 +2680,11 @@ app.put('/api/users/me', authenticateToken, async (req, res) => {
       const newHash = await bcrypt.hash(newPassword, 10)
       await db
         .prepare('UPDATE users SET name = ?, email = ?, password_hash = ? WHERE id = ?')
-        .run(name || user.name, email || user.email, newHash, req.user.id)
+        .run(nextName, nextEmail, newHash, req.user.id)
     } else {
       await db
         .prepare('UPDATE users SET name = ?, email = ? WHERE id = ?')
-        .run(name || user.name, email || user.email, req.user.id)
+        .run(nextName, nextEmail, req.user.id)
     }
 
     const updated = await db
