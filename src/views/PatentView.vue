@@ -342,7 +342,7 @@ const taxesData = [
       <div v-else-if="activeTab === 'Taxes: Brevet'" class="fade-in taxes-section-container">
         <div class="taxes-header-card">
           <div class="taxes-official-badge">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px; flex-shrink: 0;">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
@@ -386,7 +386,7 @@ const taxesData = [
                   >
                     <td v-if="row.isHeader" colspan="3" class="header-row-cell">
                       <div class="header-row-content">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4 text-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary" style="width: 16px; height: 16px; flex-shrink: 0;">
                           <circle cx="12" cy="12" r="10"></circle>
                           <polyline points="12 6 12 12 16 14"></polyline>
                         </svg>
@@ -413,7 +413,7 @@ const taxesData = [
 
           <div class="taxes-footer-info">
             <div class="footer-info-item">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-4 h-4 text-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-blue" style="width: 16px; height: 16px; flex-shrink: 0;">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="16" x2="12" y2="12"></line>
                 <line x1="12" y1="8" x2="12.01" y2="8"></line>

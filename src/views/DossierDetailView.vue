@@ -36,13 +36,13 @@ const fetchDossier = async () => {
     const response = await axios.get(`${API_URL}/dossiers/${route.params.id}`)
     dossier.value = response.data
     selectedStatus.value = response.data.status || ''
+    loading.value = false
     if (response.data.lat && response.data.lng) {
       await nextTick()
       initMap(response.data.lat, response.data.lng)
     }
   } catch {
     notFound.value = true
-  } finally {
     loading.value = false
   }
 }
@@ -440,7 +440,10 @@ const getScoreClass = (val: number) => {
           <div id="dossier-map" class="mb-10" style="height: 220px; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; z-index: 1;"></div>
           <div class="info-box" style="display: flex; align-items: flex-start; gap: 8px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #0A3A6A; flex-shrink: 0; margin-top: 2px;"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-            <span>{{ t('detail.mapGeoNote', { lat: dossier.lat.toFixed(6), lng: dossier.lng.toFixed(6) }) }}</span>
+            <div>
+              <div>{{ t('detail.mapGeoNote', { lat: dossier.lat.toFixed(6), lng: dossier.lng.toFixed(6) }) }}</div>
+              <div v-if="dossier.locationLabel" class="location-label">{{ dossier.locationLabel }}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -650,6 +653,13 @@ const getScoreClass = (val: number) => {
   font-size: 0.88rem;
   color: #475569;
   line-height: 1.6;
+}
+
+.location-label {
+  margin-top: 4px;
+  font-weight: 700;
+  color: #1e293b;
+  text-transform: capitalize;
 }
 
 /* Badges */

@@ -15,6 +15,7 @@ const {
   GEOGRAPHIC_PLACE_CANDIDATES,
   checkIfGeographicLocation,
   fetchDynamicLocationCandidates,
+  reverseGeocode,
 } = require('./locations')
 require('dotenv').config()
 
@@ -280,6 +281,13 @@ app.get('/api/dossiers/:id', authenticateToken, async (req, res) => {
     }
     if (!dossier) return res.status(404).json({ message: 'Dossier not found' })
 
+    // Opening the dossier marks it as seen by the admin (clears the "new"/red map
+    // marker) without touching its status, which only changes via the status endpoint.
+    if (req.user.role === 'admin' && dossier.admin_seen === 0) {
+      await db.prepare('UPDATE dossiers SET admin_seen = 1 WHERE id = ?').run(dossier.id)
+      dossier.admin_seen = 1
+    }
+
     // Get marque details if it's a trademark
     const details = await db
       .prepare('SELECT * FROM marque_details WHERE dossier_id = ?')
@@ -290,6 +298,9 @@ app.get('/api/dossiers/:id', authenticateToken, async (req, res) => {
       .prepare('SELECT class_id FROM dossier_classes WHERE dossier_id = ?')
       .all(req.params.id)
 
+    const locationLabel = await reverseGeocode(dossier.lat, dossier.lng)
+    const filedAt = new Date(dossier.created_at)
+
     res.json({
       id: dossier.id,
       type: dossier.type,
@@ -297,11 +308,12 @@ app.get('/api/dossiers/:id', authenticateToken, async (req, res) => {
       status: dossier.status,
       lat: dossier.lat || null,
       lng: dossier.lng || null,
-      date: new Date(dossier.created_at).toLocaleDateString('fr-FR', {
+      locationLabel,
+      date: `${filedAt.toLocaleDateString('fr-FR', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
-      }),
+      })} à ${filedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`,
       details: details || null,
       classes: classes.map((c) => c.class_id),
     })

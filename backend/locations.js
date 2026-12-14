@@ -503,10 +503,50 @@ async function fetchDynamicLocationCandidates(name) {
   return candidates
 }
 
+/**
+ * Reverse-geocodes GPS coordinates into a human-readable place label
+ * (e.g. "Antananarivo, Mahamasina, Lot II M 23") via OpenStreetMap Nominatim.
+ * Returns null on any failure so callers can degrade gracefully.
+ */
+async function reverseGeocode(lat, lng) {
+  if (lat == null || lng == null) return null
+  try {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 3000)
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&zoom=18`
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'OMAPI-Portal-LocationLookup/1.0' },
+    })
+    clearTimeout(timeoutId)
+    if (!response.ok) return null
+
+    const data = await response.json()
+    const addr = data.address || {}
+    const parts = []
+    const city = addr.city || addr.town || addr.village || addr.municipality
+    if (city) parts.push(city)
+    const district = addr.suburb || addr.quarter || addr.city_district || addr.neighbourhood
+    if (district && district !== city) parts.push(district)
+    if (addr.road) parts.push(addr.road)
+    const poi = addr.amenity || addr.shop || addr.building || addr.tourism || addr.office
+    if (poi) parts.push(poi)
+
+    if (parts.length > 0) return parts.join(', ')
+    if (typeof data.display_name === 'string') {
+      return data.display_name.split(',').slice(0, 3).map((s) => s.trim()).join(', ')
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 module.exports = {
   GEOGRAPHIC_PLACE_CANDIDATES,
   normalizeLocationText,
   collapseDuplicateLetters,
   checkIfGeographicLocation,
   fetchDynamicLocationCandidates,
+  reverseGeocode,
 }

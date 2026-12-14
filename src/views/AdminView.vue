@@ -987,7 +987,7 @@ onMounted(fetchData)
       </div>
 
       <!-- Side by Side Metrics and Recent Demands -->
-      <div class="admin-dashboard-grid">
+      <div class="admin-dashboard-grid recent-grid">
         <!-- Recent demands list -->
         <div class="table-wrapper" style="padding: 20px">
           <h3
@@ -1016,57 +1016,59 @@ onMounted(fetchData)
             </svg>
             {{ t('admin.recentTitle') }}
           </h3>
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>{{ t('admin.colRef') }}</th>
-                <th>{{ t('admin.colName') }}</th>
-                <th>{{ t('admin.colApplicant') }}</th>
-                <th>{{ t('admin.colStatus') }}</th>
-                <th>{{ t('admin.colDate') }}</th>
-                <th>{{ t('admin.colAction') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="d in recentDossiers" :key="d.id">
-                <td>
-                  <strong>{{ d.id }}</strong>
-                </td>
-                <td>{{ d.name }}</td>
-                <td>{{ d.user_name }}</td>
-                <td>
-                  <span :class="['badge', statusColors[d.status] || 'badge-blue']">{{
-                    translateStatus(d.status)
-                  }}</span>
-                </td>
-                <td>{{ formatDate(d.created_at) }}</td>
-                <td>
-                  <button
-                    class="btn-voir"
-                    @click="router.push(`/portal/dossiers/${d.id}`)"
-                    style="display: inline-flex; align-items: center; gap: 6px"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      style="width: 14px; height: 14px"
+          <div class="table-scroll">
+            <table class="admin-table recent-table">
+              <thead>
+                <tr>
+                  <th>{{ t('admin.colRef') }}</th>
+                  <th>{{ t('admin.colName') }}</th>
+                  <th>{{ t('admin.colApplicant') }}</th>
+                  <th>{{ t('admin.colStatus') }}</th>
+                  <th>{{ t('admin.colDate') }}</th>
+                  <th>{{ t('admin.colAction') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in recentDossiers" :key="d.id">
+                  <td>
+                    <strong>{{ d.id }}</strong>
+                  </td>
+                  <td>{{ d.name }}</td>
+                  <td>{{ d.user_name }}</td>
+                  <td>
+                    <span :class="['badge', statusColors[d.status] || 'badge-blue']">{{
+                      translateStatus(d.status)
+                    }}</span>
+                  </td>
+                  <td>{{ formatDate(d.created_at) }}</td>
+                  <td>
+                    <button
+                      class="btn-voir"
+                      @click="router.push(`/portal/dossiers/${d.id}`)"
+                      style="display: inline-flex; align-items: center; gap: 6px"
                     >
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                      <circle cx="12" cy="12" r="3"></circle>
-                    </svg>
-                    {{ t('common.view') }}
-                  </button>
-                </td>
-              </tr>
-              <tr v-if="recentDossiers.length === 0">
-                <td colspan="6" class="empty-state">{{ t('admin.noRecentDossiers') }}</td>
-              </tr>
-            </tbody>
-          </table>
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        style="width: 14px; height: 14px"
+                      >
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                      </svg>
+                      {{ t('common.view') }}
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="recentDossiers.length === 0">
+                  <td colspan="6" class="empty-state">{{ t('admin.noRecentDossiers') }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Analysis & Platform stats -->
@@ -1887,6 +1889,24 @@ onMounted(fetchData)
   .admin-dashboard-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.recent-grid {
+  grid-template-columns: 1.8fr 1fr;
+}
+
+@media (max-width: 1200px) {
+  .recent-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.recent-table {
+  min-width: 640px;
 }
 
 .kpi-card {
